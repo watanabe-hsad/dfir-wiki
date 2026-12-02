@@ -13,10 +13,14 @@ interface PinboardDrawerProps {
 export function PinboardDrawer({ open, onClose, pins, onRemove, onClear }: PinboardDrawerProps) {
   if (!open) return null
 
-  const kapeTargets = Array.from(new Set(pins.map((p) => p.targetName).filter(Boolean))) as string[]
+  const targetNames = Array.from(new Set(pins.map((p) => p.targetName).filter(Boolean))) as string[]
+  const veloCli =
+    targetNames.length > 0
+      ? `velociraptor.exe artifacts collect Windows.KapeFiles.Targets ${targetNames.map((t) => `--args '${t}=Y'`).join(' ')} --output case_collection.zip`
+      : ''
   const kapeCli =
-    kapeTargets.length > 0
-      ? `kape.exe --tsource C: --tdest C:\\tout --target ${kapeTargets.join(',')} --vss --tdd`
+    targetNames.length > 0
+      ? `kape.exe --tsource C: --tdest C:\\tout --target ${targetNames.join(',')} --vss --tdd`
       : ''
 
   const markdownExport = [
@@ -25,7 +29,8 @@ export function PinboardDrawer({ open, onClose, pins, onRemove, onClear }: Pinbo
     ...pins.map(
       (p) => `- [ ] **[${p.kind.toUpperCase()}]** ${p.title} — \`${p.pathOrKey}\`${p.note ? ` *(${p.note})*` : ''}`,
     ),
-    ...(kapeCli ? ['', '## 对应 KAPE 采集命令', '', '```powershell', kapeCli, '```'] : []),
+    ...(veloCli ? ['', '## 推荐采集命令 (Velociraptor 开源)', '', '```powershell', veloCli, '```'] : []),
+    ...(kapeCli ? ['', '## 可选采集命令 (KAPE · 仅内部/政府免费)', '', '```powershell', kapeCli, '```'] : []),
   ].join('\n')
 
   const downloadMd = () => {
@@ -70,10 +75,19 @@ export function PinboardDrawer({ open, onClose, pins, onRemove, onClear }: Pinbo
             </div>
           ) : (
             <>
+              {veloCli && (
+                <div className="cmd-card" style={{ marginBottom: 10 }}>
+                  <div className="cmd-card-top">
+                    <span className="cmd-tool">Velociraptor 开源采集 ({targetNames.length} 项)</span>
+                    <CopyButton text={veloCli} />
+                  </div>
+                  <pre className="cmd-pre cmd-pre--wrap">{veloCli}</pre>
+                </div>
+              )}
               {kapeCli && (
                 <div className="cmd-card" style={{ marginBottom: 14 }}>
                   <div className="cmd-card-top">
-                    <span className="cmd-tool">自动聚合 KAPE 命令 ({kapeTargets.length} Targets)</span>
+                    <span className="cmd-tool">KAPE 可选命令 ({targetNames.length} 项)</span>
                     <CopyButton text={kapeCli} />
                   </div>
                   <pre className="cmd-pre cmd-pre--wrap">{kapeCli}</pre>

@@ -19,10 +19,10 @@ export const DEEP_GUIDES: DeepGuide[] = [
       '文件删除后记录标记为未分配，若后续新文件复用该 MFT Entry，旧记录会被覆盖。',
     ],
     timestampsAndAntiForensics: 'Windows 常规 API（如 SetFileTime / PowerShell）仅改 $SI 时间戳，只有内核或底层写盘能改 $FN；当 SI.Created < FN.Created（MFTECmd 标记 SI<FN=True）或 SI 纳秒归零时高度怀疑时间伪造。',
-    collectionTip: '实时系统被内核独占锁定，必须走 Raw Disk Read（KAPE 设 AlwaysAddToQueue: true；无 KAPE 可用 Velociraptor NTFS accessor 或 RawCopy）。',
+    collectionTip: '实时系统被内核独占锁定，必须走 Raw Disk Read（可使用 Velociraptor NTFS Accessor、RawCopy，或 KAPE 配合 AlwaysAddToQueue）。',
     parsers: [
       { tool: 'MFTECmd (.NET 10)', command: 'MFTECmd.exe -f "C:\\out\\$MFT" --csv "C:\\parsed" --ir', note: '大文件（>1GB）加 --lowmem 省 ~30% 内存；-d 可递归合并多份 $MFT' },
-      { tool: 'KAPE', command: 'kape.exe --tsource C: --tdest C:\\tout --target $MFT --module MFTECmd_$MFT --mdest C:\\mout' },
+      { tool: 'RawCopy (实时绕锁提取)', command: 'RawCopy.exe /FileNamePath:C:\\$MFT /OutputPath:"C:\\out"' },
     ],
     correlateWith: [
       { label: '$UsnJrnl:$J 变更日志', view: 'disk', diskPath: 'C:\\$Extend' },
@@ -52,7 +52,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
       '$J 是稀疏循环文件（默认约 32 MB），高 IO 服务器可能仅保留数小时到几天；',
       '不记录操作者用户名或进程 PID（需同时间窗关联 Security 4663 / Sysmon 11 / Prefetch）。',
     ],
-    timestampsAndAntiForensics: 'fsutil usn deletejournal /d C: 会清除 USN 日志（属于高危反取证行为，需检查 Prefetch/PowerShell/4688/Sysmon 是否执行过 fsutil）。对已采集 VHDX 二次跑 KAPE 时 ADS 已落盘为普通文件 $J。',
+    timestampsAndAntiForensics: 'fsutil usn deletejournal /d C: 会清除 USN 日志（属于高危反取证行为，需检查 Prefetch/PowerShell/4688/Sysmon 是否执行过 fsutil）。对已提取的 VHDX 镜像二次分析时，该 ADS 流已落盘为独立文件 $J。',
     collectionTip: 'NTFS ADS 流，必须 Raw Disk Read 并将 SaveAsFileName 设为 $J（同时采集 $UsnJrnl:$Max）。',
     parsers: [
       { tool: 'MFTECmd', command: 'MFTECmd.exe -f "C:\\out\\$Extend\\$J" -m "C:\\out\\$MFT" --mno --csv "C:\\parsed"', note: '--mno 仅用 $MFT 还原路径而不重复输出 $MFT 的 CSV' },
@@ -160,7 +160,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
     cannotProve: [
       '若文件经由 FAT32/exFAT U 盘中转、由不写 MOTW 的工具（如 curl.exe / 7z 解压未传播 MOTW / 命令行工具）下载，或被攻击者用 Unblock-File 删除流，则可能缺失。',
     ],
-    timestampsAndAntiForensics: '传统 ZIP 压缩包不保存 ADS！使用 KAPE 采集下载文件时应输出为 VHDX（NTFS 容器）而非直接裸压 Zip，才能无损保留 :Zone.Identifier。',
+    timestampsAndAntiForensics: '传统 ZIP 压缩包不保存 NTFS ADS！采集下载文件时应保留原始 NTFS 容器（VHDX 镜像或直接解析 $MFT 驻留流），避免裸压 Zip 导致 :Zone.Identifier 丢失。',
     collectionTip: '在挂载镜像或 VHDX 上使用 dir /r 或 MFTECmd 解析 $MFT（自动标记 HasAds=True 与 ADS 名称）及 Get-Content -Stream Zone.Identifier。',
     parsers: [
       { tool: 'PowerShell', command: 'Get-ChildItem -Recurse C:\\Users\\*\\Downloads | ForEach-Object { Get-Content $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }' },
@@ -213,10 +213,10 @@ export const DEEP_GUIDES: DeepGuide[] = [
       '勒索软件常在加密前执行 vssadmin delete shadows /all /quiet 或 wmic shadowcopy delete 清空 VSC（若全无 VSC，应立即排查对应命令行痕迹）。',
     ],
     timestampsAndAntiForensics: '挂载 E01 镜像时必须用 Arsenal Image Mounter (AIM) 暴露为物理磁盘，才能识别 VSC；FTK Imager 无法暴露 VSC。',
-    collectionTip: 'KAPE 加 --vss --tdd 自动挂载所有 VSC 并按 SHA-1 去重（活跃卷优先）；独立挂载可用 VSCMount.exe。',
+    collectionTip: '使用 VSCMount.exe 可将本卷所有影卷以 UTC 时间戳符号链接一次性挂载；若使用 KAPE，可通过 --vss --tdd 自动跨影卷采集并按 SHA-1 去重。',
     parsers: [
-      { tool: 'VSCMount', command: 'VSCMount.exe --dl C --mp C:\\VssRoot', note: '将卷上全部 VSC 以 UTC 时间戳目录符号链接挂载到 C:\\VssRoot_C' },
-      { tool: 'KAPE (--vss)', command: 'kape.exe --tsource C: --tdest C:\\tout --target KapeTriage --vss --tdd' },
+      { tool: 'VSCMount (开源挂载)', command: 'VSCMount.exe --dl C --mp C:\\VssRoot', note: '将卷上全部 VSC 以 UTC 时间戳目录符号链接挂载到 C:\\VssRoot_C' },
+      { tool: 'Velociraptor (VSS 分析)', command: "velociraptor.exe artifacts collect Windows.KapeFiles.Targets --args 'KapeTriage=Y' --args 'VSSAnalysis=Y' --output vss_out.zip" },
     ],
     correlateWith: [
       { label: 'EVTX 4688 (vssadmin 执行)', view: 'evtx', channel: 'Security' },
@@ -457,8 +457,11 @@ export const DEEP_GUIDES: DeepGuide[] = [
       { tool: 'RECmd (TaskCache 插件)', command: 'RECmd.exe -f "SOFTWARE" --kn "Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache" --csv "C:\\parsed"' },
     ],
     correlateWith: [
-      { label: 'TaskCache 注册表键', view: 'registry', hive: 'SOFTWARE', query: 'TaskCache' },
-      { label: 'TaskScheduler EVTX', view: 'evtx', channel: 'Microsoft-Windows-TaskScheduler/Operational' },
+      { label: 'TaskCache (精校注册表树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache' },
+      { label: '对照：TaskCache 只是索引', view: 'registry', regMode: 'articles', articleId: 'taskcache-vs-xml' },
+      { label: 'HKCU\\Run & RunOnce 自启动', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce' },
+      { label: '对照：服务、计划任务和 Run', view: 'registry', regMode: 'articles', articleId: 'service-task-run' },
+      { label: 'TaskScheduler EVTX (106/200)', view: 'evtx', channel: 'Microsoft-Windows-TaskScheduler/Operational' },
     ],
     references: [],
   },
@@ -502,7 +505,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
       'ConsoleHost_history.txt 不带时间戳！且非交互式执行（如 powershell.exe -enc ... 从 cmd/计划任务调用）不会写入 PSReadLine 历史，必须查 PowerShell/Operational 4104 与 Security 4688。',
     ],
     timestampsAndAntiForensics: '攻击者可能删除 ConsoleHost_history.txt 或执行 Set-PSReadlineOption -HistorySaveStyle SaveNothing；检查 $UsnJrnl:$J 与文件修改时间定界。',
-    collectionTip: 'KapeTriage 默认包含 PowerShellConsole.tkape。',
+    collectionTip: '普通用户文本文件，直接采集各用户目录下的 AppData\\Roaming\\Microsoft\\Windows\\PowerShell\\PSReadLine\\ConsoleHost_history.txt。',
     parsers: [
       { tool: '直接查看 / bstrings', command: 'bstrings.exe -d "C:\\out\\Users" --ls "ConsoleHost_history"' },
     ],
@@ -550,7 +553,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
       '监控对 Protect\\ 目录的异常读取可佐证 SharpDPAPI / Mimikatz 凭据窃取行为。',
     ],
     cannotProve: [
-      'KapeFiles 默认不包含 DPAPI 路径（避免采集敏感凭据），本 Wiki 将其作为高价值 Supplement 单独补齐。',
+      '仅持有 MasterKey 或凭据 Blob 无法直接明文读取，还需配合目标用户密码/NTLM 哈希、LSASS 内存缓存或域控 DPAPI 备份密钥 (pvk) 解密；常规自动化采集通常默认跳过凭据目录以防越权，需按案件授权显式纳入。',
     ],
     timestampsAndAntiForensics: 'MasterKey 文件每 90 天自动轮换一次，其文件名 GUID 与创建时间能侧面反映账户活跃周期。',
     collectionTip: '需手动或通过自定义 Target 采集用户 Protect/Credentials/Vault + System32\\Microsoft\\Protect + SYSTEM/SECURITY Hive。',
@@ -578,8 +581,8 @@ export const DEEP_GUIDES: DeepGuide[] = [
     cannotProve: [
       'Quarantine\\ResourceData 中样本采用 RC4（固定公开密钥）封装加密，不可直接当作原始 PE 哈希比对，需先用工具解封装提取原样本。',
     ],
-    timestampsAndAntiForensics: 'Defender 实时防护开启时会阻止直接读取 Quarantine 文件，离线镜像或排除路径后提取最安全；mpenginedb.db 是 2026 年新加入 KapeFiles 的高价值取证库。',
-    collectionTip: 'KapeTriage / !SANS_Triage 通过 Antivirus.tkape 自动采集 WindowsDefender。',
+    timestampsAndAntiForensics: 'Defender 实时防护开启时会阻止直接读取 Quarantine 文件，离线镜像或隔离环境提取最稳妥；mpenginedb.db 是新版 Defender 的核心引擎历史 SQLite 库，常留存已清历史检测。',
+    collectionTip: '建议同步采集 Support\\MPLog-*.log、Scans\\mpenginedb.db*、DetectionHistory 与 Quarantine 四个目录。',
     parsers: [
       { tool: 'defender-dump / Quarantine Extractor', command: 'python3 defender-dump.py "C:\\out\\ProgramData\\Microsoft\\Windows Defender\\Quarantine"' },
       { tool: 'EvtxECmd (Defender EVTX)', command: 'EvtxECmd.exe -f "Microsoft-Windows-Windows Defender%4Operational.evtx" --csv "C:\\parsed"' },
@@ -608,7 +611,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
       '仅保留约 30 天（默认策略）；纯无界面命令行后台执行不计入用户活动焦点。',
     ],
     timestampsAndAntiForensics: 'SQLite WAL 模式，务必连同 ActivitiesCache.db-wal 与 -shm 一同采集（WxTCmd 自动合并）。',
-    collectionTip: 'KapeTriage 默认包含 WindowsTimeline.tkape。',
+    collectionTip: '位于各用户 AppData\\Local\\ConnectedDevicesPlatform\\ 下，务必连同 .db-wal 与 .db-shm 一并采集。',
     parsers: [
       { tool: 'WxTCmd', command: 'WxTCmd.exe -f "C:\\out\\...\\ActivitiesCache.db" --csv "C:\\parsed"' },
     ],
@@ -633,8 +636,8 @@ export const DEEP_GUIDES: DeepGuide[] = [
     cannotProve: [
       'Recall 仅在配备 NPU 的 Copilot+ PC 且用户显式启用时存在；Notepad 关闭标签且选择“不保存”后文件会被删除（仍可在 $UsnJrnl/$MFT 追查）。',
     ],
-    timestampsAndAntiForensics: '极易被传统取证清单遗漏；KapeTriage v4.2 已将 Win11 Notepad 纳入默认必采项！',
-    collectionTip: '优先检查 KapeTriage 中的 Notepad.tkape 与 WindowsIndexSearch.tkape。',
+    timestampsAndAntiForensics: '极易被传统排查清单遗漏；Win11 新版记事本（Store UWP 版）会将未保存标签页自动持久化至 LocalState\\TabState，常直接留存攻击者随手粘贴的命令、内网 IP 与凭据。',
+    collectionTip: '重点关注用户 AppData\\Local\\Packages\\Microsoft.WindowsNotepad_*\\LocalState\\TabState 与 ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.db。',
     parsers: [
       { tool: 'Windows Notepad Parser / strings', command: 'bstrings.exe -d "C:\\out\\...\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\LocalState\\TabState"' },
     ],
@@ -675,7 +678,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
     domain: '第三方应用与外传',
     matchTargets: ['AnyDesk', 'TeamViewerLogs', 'ScreenConnect', 'Splashtop', 'RustDesk', 'AteraAgent', 'MeshAgent', 'RcloneConf', 'OneDrive_Metadata', 'Dropbox_Metadata', 'GoogleDrive_Metadata', 'FileZillaClient', 'WinSCP'],
     matchKeywords: ['anydesk', 'teamviewer', 'screenconnect', 'rustdesk', 'rmm', 'rclone', 'onedrive', 'dropbox', 'exfil', '远控'],
-    summary: 'KapeFiles RemoteAdmin 收录了 66+ 款合法 RMM/远控软件的本地日志路径，CloudStorage 收录了 OneDrive/Dropbox/GoogleDrive/Box/MEGA/Rclone 元数据，常直接保留攻击者接入 ID、源 IP、会话时长与文件传输记录。',
+    summary: '现代勒索与高级入侵普遍滥用合法远程管理工具（RMM）与云同步工具进行持久化及数据外传。本库收录了 66+ 款主流 RMM（AnyDesk / TeamViewer / ScreenConnect / RustDesk 等）与云盘/Rclone 元数据路径，常直接留存接入 ID、源 IP、会话时长与传输文件清单。',
     proves: [
       'AnyDesk（ad.trace / connection_trace.txt）、ScreenConnect、TeamViewer（Connections_incoming.txt）常以明文记录入站远控端 ID、公网 IP 与文件传输动作；',
       'Rclone（rclone.conf）直接暴露攻击者配置的外传对象存储桶/MEGA/SFTP 地址；OneDrive SyncDiagnostics 与 UserCid.dat 记录同步文件清单。',
@@ -684,9 +687,10 @@ export const DEEP_GUIDES: DeepGuide[] = [
       '便携版绿色远控（如未安装直接双击运行的 AnyDesk.exe）日志可能写在用户 AppData\\Roaming 甚至当前运行目录而非 ProgramData，需结合 Prefetch / $MFT / SRUM 定位运行目录。',
     ],
     timestampsAndAntiForensics: '勒索排查黄金组合：SRUM（定位大流量外传进程）→ RemoteAdmin / CloudStorage 日志 → Prefetch / Amcache（确认工具路径与哈希）。',
-    collectionTip: 'KapeTriage 与 !SANS_Triage 均默认包含 RemoteAdmin.tkape（66 款 RMM）与 CloudStorage_Metadata.tkape！',
+    collectionTip: '勒索与外传排查中，建议同时覆盖 ProgramData 与各用户 AppData\\Roaming 下的 RMM 日志、rclone.conf 与云盘同步库。',
     parsers: [
-      { tool: 'KAPE', command: 'kape.exe --tsource C: --tdest C:\\tout --target RemoteAdmin,CloudStorage_Metadata,SRUM' },
+      { tool: 'bstrings (批量提取 IP/ID)', command: 'bstrings.exe -d "C:\\out\\RMM" --lr ipv4 -o "C:\\parsed\\rmm_ips.txt"' },
+      { tool: 'SQLECmd (云盘同步库)', command: 'SQLECmd.exe -d "C:\\out\\Cloud" --hunt --csv "C:\\parsed\\Cloud"' },
     ],
     correlateWith: [
       { label: 'SRUM 进程流量定量分析', view: 'disk', diskPath: 'C:\\Windows\\System32\\sru' },
@@ -714,7 +718,7 @@ export const DEEP_GUIDES: DeepGuide[] = [
     collectionTip: 'hiberfil/pagefile/ntds.dit 均被内核独占锁定，必须 Raw Disk Read 或通过 VSC 提取。',
     parsers: [
       { tool: 'bstrings (页面/休眠快速搜 IOC)', command: 'bstrings.exe -f "C:\\out\\pagefile.sys" --lr ipv4 -o ips.txt' },
-      { tool: 'KAPE (按需专项)', command: 'kape.exe --tsource C: --tdest C:\\tout --target MemoryFiles,WSL' },
+      { tool: 'Volatility 3 (内存深度分析)', command: 'vol -f "C:\\out\\hiberfil.sys" windows.pslist' },
     ],
     correlateWith: [
       { label: 'ServerTriage 组合方案', view: 'playbooks' },

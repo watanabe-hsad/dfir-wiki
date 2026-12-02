@@ -155,7 +155,7 @@ export function DatabaseWorkspace({
             }}
           >
             <Database size={13} className="icon-folder" />
-            <span className="side-item-label">KAPE SQLiteDatabases 磁盘路径</span>
+            <span className="side-item-label">Windows SQLite 磁盘路径</span>
             <span className="tree-count">{dataset.kapeSqlitePaths.length}</span>
           </button>
 
@@ -194,7 +194,7 @@ export function DatabaseWorkspace({
             )}
             {section === 'paths' && (
               <>
-                <strong>KAPE SQLiteDatabases.tkape 全量磁盘路径</strong>
+                <strong>Windows 应用 SQLite 数据库全量磁盘路径</strong>
                 <span className="toolbar-count">({filteredPaths.length} 条)</span>
               </>
             )}
@@ -516,7 +516,7 @@ export function DatabaseWorkspace({
           {section === 'paths' && activePath && (
             <>
               <div className="inspector-head">
-                <div className="inspector-kicker">KapeFiles · SQLiteDatabases.tkape</div>
+                <div className="inspector-kicker">Windows SQLite 磁盘路径索引</div>
                 <h2 className="inspector-title">{activePath.name}</h2>
                 <div className="path-box">
                   <code className="path-box-text">
@@ -526,15 +526,26 @@ export function DatabaseWorkspace({
                 </div>
               </div>
               <div className="info-block">
-                <h4>快捷采集 + SQLECmd 联合解析</h4>
-                <div className="cmd-card">
-                  <div className="cmd-card-top">
-                    <span className="cmd-tool">KAPE SQLite 专项</span>
-                    <CopyButton text='kape.exe --tsource C: --tdest C:\tout --target SQLiteDatabases --module SQLECmd_Hunt --mdest C:\mout' />
+                <h4>SQLECmd 自动指纹狩猎（抗改名识别）</h4>
+                <div className="cmd-list">
+                  <div className="cmd-card">
+                    <div className="cmd-card-top">
+                      <span className="cmd-tool">SQLECmd 离线解析 (推荐)</span>
+                      <CopyButton text='SQLECmd.exe -d "C:\out\Users" --hunt --csv "C:\parsed\SQLite"' />
+                    </div>
+                    <pre className="cmd-pre">
+                      {'SQLECmd.exe -d "C:\\out\\Users" --hunt --csv "C:\\parsed\\SQLite"'}
+                    </pre>
                   </div>
-                  <pre className="cmd-pre">
-                    {'kape.exe --tsource C: --tdest C:\\tout --target SQLiteDatabases --module SQLECmd_Hunt --mdest C:\\mout'}
-                  </pre>
+                  <div className="cmd-card">
+                    <div className="cmd-card-top">
+                      <span className="cmd-tool">Velociraptor 开源定向采集</span>
+                      <CopyButton text="velociraptor.exe artifacts collect Windows.KapeFiles.Targets --args 'SQLiteDatabases=Y' --output sqlite_out.zip" />
+                    </div>
+                    <pre className="cmd-pre">
+                      {"velociraptor.exe artifacts collect Windows.KapeFiles.Targets --args 'SQLiteDatabases=Y' --output sqlite_out.zip"}
+                    </pre>
+                  </div>
                 </div>
               </div>
             </>

@@ -79,6 +79,75 @@ export interface RegistryDataset {
   plugins: RegistryPluginEntry[]
 }
 
+/* Curated Windows Registry logical tree types */
+export interface CuratedRegistryValue {
+  name: string
+  type: string
+  data: string
+  description: string
+  example?: boolean
+}
+
+export interface CuratedRegistryReference {
+  label: string
+  url: string
+}
+
+export interface CuratedRegistryForensics {
+  value: string
+  doesNotProve: string
+  correlateWith?: string[]
+}
+
+export interface CuratedRegistryNode {
+  id: string
+  name: string
+  path: string
+  aliases?: string[]
+  summary: string
+  description: string
+  scope: string
+  reader: string
+  readWhen: string
+  permissions: string
+  effect: string
+  operationNote: string
+  category: string
+  version: string
+  lastVerified?: string
+  values?: CuratedRegistryValue[]
+  highlights?: string[]
+  cautions?: string[]
+  references?: CuratedRegistryReference[]
+  relatedPaths?: string[]
+  forensics?: CuratedRegistryForensics
+  children?: CuratedRegistryNode[]
+}
+
+export interface CuratedArticle {
+  id: string
+  title: string
+  aliases: string[]
+  summary: string
+  lastVerified: string
+  sections: { heading: string; body: string }[]
+  relatedPaths: string[]
+  references?: CuratedRegistryReference[]
+}
+
+export interface CuratedRegistryDataset {
+  stats: {
+    totalNodes: number
+    nodesWithValues: number
+    nodesWithForensics: number
+    totalSampleValues: number
+    articleCount: number
+  }
+  computerNode: CuratedRegistryNode
+  roots: CuratedRegistryNode[]
+  articles: CuratedArticle[]
+}
+
 export interface EvtxChannelSummary {
   channel: string
   count: number
@@ -199,6 +268,9 @@ export interface CrossLink {
   query?: string
   diskPath?: string
   hive?: string
+  regMode?: 'curated' | 'articles' | 'hives' | 'plugins'
+  regPath?: string
+  articleId?: string
   channel?: string
 }
 

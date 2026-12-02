@@ -30,7 +30,7 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         artifacts: [
           { label: 'Prefetch (.pf)', view: 'disk', diskPath: 'C:\\Windows\\Prefetch' },
           { label: 'Win11 PCA', view: 'disk', diskPath: 'C:\\Windows\\AppCompat\\pca' },
-          { label: 'BAM/DAM (SYSTEM)', view: 'registry', hive: 'SYSTEM', query: 'bam' },
+          { label: 'BAM/DAM (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\bam\\State\\UserSettings' },
         ],
         pitfall: 'Windows Server 默认关闭 Prefetch；仅凭单一条目缺席不能证明未执行。',
       },
@@ -39,7 +39,8 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         what: '解析 Amcache.hve（及 Win11 26H1+ Inventory*.db）提取已删样本 SHA-1；用 AppCompatCache (ShimCache) 核对文件存在顺序与修改时间。',
         artifacts: [
           { label: 'Amcache / Inventory*.db', view: 'disk', diskPath: 'C:\\Windows\\AppCompat\\Programs' },
-          { label: 'AppCompatCache (ShimCache)', view: 'registry', hive: 'SYSTEM', query: 'AppCompatCache' },
+          { label: 'ShimCache (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\AppCompatCache' },
+          { label: '对照：执行痕迹不在一个键里', view: 'registry', regMode: 'articles', articleId: 'execution-traces' },
         ],
         pitfall: 'Amcache 与 ShimCache 仅能证明文件存在/被兼容性扫描，需与 Prefetch / BAM / 4688 交叉确权。',
       },
@@ -47,7 +48,7 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         step: '3. 关联执行账号、命令行与外联流量',
         what: '用 UserAssist（GUI 交互）、Security 4688 / Sysmon 1（完整命令行与父进程）、PowerShell 4104 / PSReadLine 及 SRUM 闭环归因。',
         artifacts: [
-          { label: 'UserAssist (NTUSER)', view: 'registry', hive: 'NTUSER.DAT', query: 'UserAssist' },
+          { label: 'UserAssist (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist' },
           { label: 'Security 4688 / Sysmon 1', view: 'evtx', channel: 'Security' },
           { label: 'SRUDB.dat 进程流量', view: 'disk', diskPath: 'C:\\Windows\\System32\\sru' },
         ],
@@ -68,6 +69,7 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         artifacts: [
           { label: '$MFT 主文件表', view: 'disk', diskPath: 'C:\\' },
           { label: '$Secure:$SDS 属主 SID', view: 'disk', diskPath: 'C:\\' },
+          { label: '对照：LastAccess 与长路径', view: 'registry', regMode: 'articles', articleId: 'last-access-and-paths' },
         ],
         pitfall: '文件从其他卷复制到本卷时也可能出现 SI.Modified < SI.Created（正常现象），只有 SI.Created < FN.Created 才是强 Timestomping 信号。',
       },
@@ -78,6 +80,7 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
           { label: '$UsnJrnl:$J', view: 'disk', diskPath: 'C:\\$Extend' },
           { label: '$I30 目录索引 Slack', view: 'disk', diskPath: 'C:\\' },
           { label: '回收站 $I/$R', view: 'disk', diskPath: 'C:\\$Recycle.Bin' },
+          { label: ':Zone.Identifier (MOTW)', view: 'disk', diskPath: 'C:\\Users\\%user%\\Downloads' },
         ],
         pitfall: '不要忘记检查 :Zone.Identifier (MOTW) 追溯初始下载直链与 ReferrerUrl。',
       },
@@ -91,25 +94,28 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
     mitre: 'TA0003 Persistence',
     steps: [
       {
-        step: '1. 注册表全量 ASEPs 批处理扫描',
-        what: '先用 rla/RECmd --nl false 重放脏 Hive 事务日志，再跑 RegistryASEPs.reb（492 键）与 DFIRBatch.reb（516 键），覆盖 Run/Services/IFEO/Winlogon/AppInit/LSA/COM 劫持。',
+        step: '1. 注册表核心自启动与劫持核查',
+        what: '先用 rla/RECmd --nl false 重放脏 Hive 事务日志，重点核查 Run / RunOnce / Services / IFEO / Winlogon / AppInit / LSA / COM，再跑全量 RegistryASEPs.reb（492 键）。',
         artifacts: [
-          { label: 'SOFTWARE ASEPs', view: 'registry', hive: 'SOFTWARE', query: 'Run' },
-          { label: 'SYSTEM Services/LSA', view: 'registry', hive: 'SYSTEM', query: 'Services' },
-          { label: 'UsrClass COM 劫持', view: 'registry', hive: 'UsrClass.dat', query: 'CLSID' },
+          { label: 'HKCU\\Run', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' },
+          { label: 'RunOnce', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce' },
+          { label: 'Services 服务', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services' },
+          { label: 'IFEO 映像劫持', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options' },
+          { label: '对照：Run 和 RunOnce', view: 'registry', regMode: 'articles', articleId: 'run-vs-runonce' },
         ],
         pitfall: '不要漏掉 HKEY_USERS\\.DEFAULT（DEFAULT Hive）和 WOW6432Node 32 位视图！',
       },
       {
-        step: '2. 计划任务、WMI、BITS 与启动目录',
-        what: '交叉比对 System32\\Tasks XML 与注册表 TaskCache（识别幽灵计划任务），解析 WMI OBJECTS.DATA 永久订阅、BITS qmgr.db 与 SDB 恶意 Shim。',
+        step: '2. 计划任务、WMI、BITS 与引导层',
+        what: '交叉比对 System32\\Tasks XML 与注册表 TaskCache（识别幽灵计划任务），解析 WMI OBJECTS.DATA 永久订阅、BITS qmgr.db、SDB 恶意 Shim 与 EFI BCD。',
         artifacts: [
           { label: 'ScheduledTasks XML', view: 'disk', diskPath: 'C:\\Windows\\System32\\Tasks' },
+          { label: 'TaskCache (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache' },
+          { label: '对照：TaskCache 只是索引', view: 'registry', regMode: 'articles', articleId: 'taskcache-vs-xml' },
           { label: 'WMI OBJECTS.DATA', view: 'disk', diskPath: 'C:\\Windows\\System32\\wbem' },
           { label: 'BITS qmgr.db', view: 'disk', diskPath: 'C:\\ProgramData\\Microsoft\\Network\\Downloader' },
-          { label: 'System 7045 / WMI 5861', view: 'evtx', channel: 'System' },
         ],
-        pitfall: '同时核查 EFI/BCD 是否开启 TestSigning 或加载异常驱动。',
+        pitfall: '同时核查 EFI/BCD 是否开启 TestSigning 或加载未签名内核驱动。',
       },
     ],
   },
@@ -135,10 +141,10 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         step: '2. 跳板机 RDP 出站 + 画面缓存 + SMB/WinRM/SUM',
         what: '在疑似跳板机查 RDPClient 1024/1102、NTUSER Terminal Server Client 服务器列表、RDPCache 位图碎片，在服务器上解析 SUM (User Access Logging) 还原跨年 IP→账号访问记录。',
         artifacts: [
-          { label: 'RDPClient EVTX (1024/1102)', view: 'evtx', channel: 'Microsoft-Windows-TerminalServices-RDPClient/Operational' },
+          { label: 'Terminal Server Client (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Terminal Server Client\\Servers' },
+          { label: '对照：远程桌面的两边', view: 'registry', regMode: 'articles', articleId: 'rdp-both-sides' },
           { label: 'RDP 位图缓存 (RDPCache)', view: 'disk', diskPath: 'C:\\Users\\%user%\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache' },
           { label: 'SUM / UAL 数据库', view: 'databases', query: 'SUM' },
-          { label: 'SMBServer / WinRM EVTX', view: 'evtx', channel: 'Microsoft-Windows-SMBServer/Operational' },
         ],
         pitfall: 'Impacket smbexec/wmiexec/psexec 走 Security 4624 Type 3 + 5140/5145 + System 7045，不经过 RDP 通道。',
       },
@@ -155,8 +161,8 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         step: '1. 识别设备型号与唯一序列号 (Serial)',
         what: '查 SYSTEM\\ControlSet001\\Enum\\USBSTOR 与 Enum\\USB（获取 VID/PID、设备序列号；注意序列号第 2 位为 & 表示无硬件序列号由 Windows 生成）。',
         artifacts: [
-          { label: 'SYSTEM USBSTOR', view: 'registry', hive: 'SYSTEM', query: 'USBSTOR' },
-          { label: 'SYSTEM Enum\\USB', view: 'registry', hive: 'SYSTEM', query: 'Enum\\USB' },
+          { label: 'USBSTOR (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\USBSTOR' },
+          { label: 'MountedDevices (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SYSTEM\\MountedDevices' },
         ],
         pitfall: 'U 盘序列号若含前缀 & 则跨主机不唯一，不能仅凭此认定同一物理设备。',
       },
@@ -165,19 +171,17 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         what: '查 C:\\Windows\\INF\\setupapi.dev.log（首次安装精确本地时间）、SYSTEM\\MountedDevices（匹配盘符与 Volume GUID）及 SOFTWARE\\Windows Portable Devices（卷标名）。',
         artifacts: [
           { label: 'setupapi.dev.log', view: 'disk', diskPath: 'C:\\Windows\\INF' },
-          { label: 'MountedDevices (SYSTEM)', view: 'registry', hive: 'SYSTEM', query: 'MountedDevices' },
-          { label: 'Windows Portable Devices', view: 'registry', hive: 'SOFTWARE', query: 'Windows Portable Devices' },
+          { label: 'MountPoints2 (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MountPoints2' },
         ],
         pitfall: 'setupapi.dev.log 记录的是本机当地时间而非 UTC，需结合 SYSTEM\\TimeZoneInformation 换算！',
       },
       {
         step: '3. 归因到具体用户账号与操作文件',
-        what: '用 Volume GUID 匹配 NTUSER\\MountPoints2 锁定插入用户，再查 LNK（含卷序列号）、JumpList、ShellBags 与 Partition/Diagnostic EVTX 1006 还原完整文件访问与拷出证据。',
+        what: '用 Volume GUID 匹配 NTUSER\\MountPoints2 锁定插入用户，再查 LNK（含卷序列号）、JumpList、ShellBags 与 Kernel-PnP / Partition EVTX 还原完整文件访问与拷出证据。',
         artifacts: [
-          { label: 'MountPoints2 (NTUSER)', view: 'registry', hive: 'NTUSER.DAT', query: 'MountPoints2' },
           { label: 'LNK & JumpLists', view: 'disk', diskPath: 'C:\\Users\\%user%\\AppData\\Roaming\\Microsoft\\Windows\\Recent' },
-          { label: 'ShellBags (UsrClass)', view: 'registry', hive: 'UsrClass.dat', query: 'BagMRU' },
-          { label: 'Partition / Kernel-PnP EVTX', view: 'evtx', channel: 'Microsoft-Windows-Kernel-PnP/Configuration' },
+          { label: 'ShellBags (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\BagMRU' },
+          { label: 'Kernel-PnP EVTX', view: 'evtx', channel: 'Microsoft-Windows-Kernel-PnP/Configuration' },
         ],
         pitfall: 'U 盘本身是 FAT32/exFAT 时目标盘无 $MFT/$J，必须靠宿主机的 LNK / ShellBags / OpenSavePidlMRU 佐证拷出文件。',
       },
@@ -194,8 +198,8 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         step: '1. 目录浏览铁证：ShellBags',
         what: '用 SBECmd 解析 UsrClass.dat 与 NTUSER.DAT 中的 BagMRU/Bags，还原用户通过资源管理器打开过的本地、网络共享、移动卷甚至 ZIP 压缩包内部目录树。',
         artifacts: [
-          { label: 'ShellBags (UsrClass.dat)', view: 'registry', hive: 'UsrClass.dat', query: 'BagMRU' },
-          { label: 'TypedPaths / WordWheelQuery', view: 'registry', hive: 'NTUSER.DAT', query: 'WordWheelQuery' },
+          { label: 'ShellBags (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\BagMRU' },
+          { label: 'WordWheelQuery (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\WordWheelQuery' },
         ],
         pitfall: 'ShellBags 证明“浏览过文件夹”，不直接证明打开了文件夹里的某个具体文件。',
       },
@@ -204,9 +208,9 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
         what: '组合检查 Recent LNK、JumpLists、RecentDocs、OpenSavePidlMRU、Office MRU、ActivitiesCache.db、ThumbCache 与 Win11 Notepad TabState。',
         artifacts: [
           { label: 'LNK & JumpLists', view: 'disk', diskPath: 'C:\\Users\\%user%\\AppData\\Roaming\\Microsoft\\Windows\\Recent' },
-          { label: 'OpenSavePidlMRU (NTUSER)', view: 'registry', hive: 'NTUSER.DAT', query: 'OpenSavePidlMRU' },
+          { label: 'RecentDocs (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RecentDocs' },
+          { label: 'OpenSavePidlMRU (精校树)', view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ComDlg32\\OpenSavePidlMRU' },
           { label: 'ActivitiesCache.db', view: 'databases', query: 'ActivitiesCache' },
-          { label: 'Win11 Notepad / Recall', view: 'disk', diskPath: 'C:\\Users\\%user%\\AppData\\Local\\Packages' },
         ],
         pitfall: 'OpenSavePidlMRU 同样会记录攻击者通过浏览器“上传文件选择框”选中的打包压缩文件！',
       },
@@ -259,7 +263,7 @@ export const INVESTIGATION_PLAYBOOKS: InvestigationPlaybook[] = [
       },
       {
         step: '2. 从卷影副本（VSC）、$MFT 驻留与注册表未分配 Cell 抢救历史',
-        what: '使用 KAPE --vss 或 VSCMount 挂载历史快照对比清空前的日志与 Hive；利用 Registry 库 RecoverDeleted 恢复已删键，利用 MFTECmd 恢复 $MFT 驻留 $I 与 $I30 Slack。',
+        what: '使用 VSCMount 或 --vss 挂载历史快照对比清空前的日志与 Hive；利用 Registry 库 RecoverDeleted 恢复已删键，利用 MFTECmd 恢复 $MFT 驻留 $I 与 $I30 Slack。',
         artifacts: [
           { label: 'Volume Shadow Copies', view: 'disk', diskPath: 'C:\\System Volume Information' },
           { label: '$MFT / $I30 恢复', view: 'disk', diskPath: 'C:\\' },
@@ -289,7 +293,51 @@ export const EXECUTION_COMPARE_MATRIX: ExecCompareRow[] = [
   { artifact: 'UserAssist (NTUSER)', provesExecution: '✅ 强证明 (GUI)', hasHash: '❌', hasRunCount: '✅ 次数+焦点时长', hasUser: '✅ 单用户 Hive', flushTiming: '实时/注销', serverDefault: '✅ 仅 GUI 启动', parser: 'RECmd (UserAssist)' },
   { artifact: 'SRUM (SRUDB.dat)', provesExecution: '✅ 强证明', hasHash: '❌', hasRunCount: '✅ 按小时资源/流量', hasUser: '✅ 精确 SID', flushTiming: '每小时刷盘', serverDefault: '✅ 大多数启用', parser: 'SrumECmd' },
   { artifact: 'Amcache / Inventory*.db', provesExecution: '⚠️ 仅存在/扫描', hasHash: '✅ 完整 SHA-1', hasRunCount: '❌', hasUser: '❌', flushTiming: '安装/扫描/运行', serverDefault: '✅ 开启', parser: 'AmcacheParser' },
-  { artifact: 'ShimCache (SYSTEM)', provesExecution: '⚠️ 仅存在顺序', hasHash: '❌', hasRunCount: '❌ (记录文件修改时间)', hasUser: '❌', flushTiming: '⚠️ 仅重启时刷盘', serverDefault: '✅ 开启', parser: 'AppCompatCacheParser' },
+  { artifact: 'ShimCache (SYSTEM)', provesExecution: '⚠️ 仅存在顺序', hasHash: '❌', hasRunCount: '❌ (文件修改时间)', hasUser: '❌', flushTiming: '⚠️ 仅重启时刷盘', serverDefault: '✅ 开启', parser: 'AppCompatCacheParser' },
   { artifact: 'Security 4688 / Sysmon 1', provesExecution: '✅ 强证明+命令行', hasHash: 'Sysmon ✅ 多哈希', hasRunCount: '✅ 每次全记', hasUser: '✅ 精确账号+父进程', flushTiming: '实时写入', serverDefault: '需策略/装 Sysmon', parser: 'EvtxECmd' },
   { artifact: 'WER (Report.wer)', provesExecution: '✅ 崩溃时强证明', hasHash: '部分版本含', hasRunCount: '❌ 单次崩溃', hasUser: '✅ 用户路径', flushTiming: '进程崩溃瞬间', serverDefault: '✅ 开启', parser: '文本/bstrings' },
+]
+
+export interface PersistenceCompareRow {
+  name: string
+  location: string
+  privilege: string
+  trigger: string
+  evasion: string
+  link: CrossLink
+}
+
+export const PERSISTENCE_COMPARE_MATRIX: PersistenceCompareRow[] = [
+  { name: 'HKCU\\Run', location: 'NTUSER.DAT\\Software\\...\\CurrentVersion\\Run', privilege: '普通用户', trigger: '该用户交互登录', evasion: '常见，配合 StartupApproved 判断是否禁用', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' } },
+  { name: 'HKLM\\Run (+ WOW6432)', location: 'SOFTWARE\\...\\CurrentVersion\\Run', privilege: '管理员', trigger: '任意用户登录', evasion: '易忽略 32 位 WOW6432Node 路径', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run' } },
+  { name: 'RunOnce (用户/系统)', location: 'CurrentVersion\\RunOnce', privilege: '用户 / 管理员', trigger: '下次登录执行一次后自删', evasion: '值名前缀 ! 延迟删除，前缀 * 安全模式仍执行', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce' } },
+  { name: 'Windows Services', location: 'SYSTEM\\ControlSet001\\Services', privilege: '管理员 / SYSTEM', trigger: '开机(Start=2)/按需(3)', evasion: 'Svchost DLL ServiceDll 劫持，关注 System 7045', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services' } },
+  { name: 'Scheduled Tasks + TaskCache', location: 'System32\\Tasks\\* + SOFTWARE\\...\\TaskCache', privilege: '用户 / SYSTEM', trigger: '定时/登录/事件触发', evasion: '删除 TaskCache SD 值制造“幽灵计划任务”', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache' } },
+  { name: 'Startup 启动目录', location: 'AppData\\...\\Startup & ProgramData\\...\\Startup', privilege: '用户 / 管理员', trigger: '用户登录 Explorer 启动', evasion: '可被 User Shell Folders 重定向到隐藏目录', link: { view: 'disk', diskPath: 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\StartUp' } },
+  { name: 'Winlogon Shell/Userinit', location: 'SOFTWARE\\...\\Windows NT\\CurrentVersion\\Winlogon', privilege: '管理员', trigger: '任意用户登录桌面', evasion: '在 explorer.exe / userinit.exe 后逗号追加木马', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' } },
+  { name: 'IFEO / SilentProcessExit', location: 'SOFTWARE\\...\\Image File Execution Options', privilege: '管理员', trigger: '目标进程启动或退出时', evasion: 'Debugger 劫持 sethc/utilman 或无感回调 MonitorProcess', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options' } },
+  { name: 'WMI 永久事件订阅', location: 'System32\\wbem\\Repository\\OBJECTS.DATA', privilege: '管理员 / SYSTEM', trigger: '系统启动/定时/自定义 WQL', evasion: '纯无文件驻留 CIM 库，核查 WMI-Activity 5861', link: { view: 'disk', diskPath: 'C:\\Windows\\System32\\wbem' } },
+  { name: 'BITS 后台任务', location: 'ProgramData\\Microsoft\\Network\\Downloader\\qmgr.db', privilege: '用户 / SYSTEM', trigger: '任务完成或失败重试回调', evasion: 'SetNotifyCmdLine 隐蔽执行 + Bits-Client 59/60', link: { view: 'disk', diskPath: 'C:\\ProgramData\\Microsoft\\Network\\Downloader' } },
+  { name: 'COM / CLSID 劫持', location: 'UsrClass.dat\\CLSID & SOFTWARE\\Classes\\CLSID', privilege: '普通用户即可劫持 HKCU', trigger: '合法程序加载 COM 对象', evasion: '优先读 HKCU 覆盖 HKLM，隐蔽性极高', link: { view: 'registry', regMode: 'hives', hive: 'UsrClass.dat', query: 'InprocServer32' } },
+  { name: 'Application Shim (SDB)', location: 'Windows\\AppPatch\\Custom\\*.sdb + AppCompatFlags', privilege: '管理员', trigger: '指定合法程序启动时注入', evasion: 'sdbinst 安装自定义 Shim 注入 DLL', link: { view: 'disk', diskPath: 'C:\\Windows\\AppPatch' } },
+  { name: 'DEFAULT Hive (.DEFAULT)', location: 'System32\\config\\DEFAULT', privilege: 'SYSTEM', trigger: 'SYSTEM 上下文 / 锁屏界面', evasion: '常规排查常漏扫 DEFAULT Hive', link: { view: 'registry', regMode: 'hives', hive: 'DEFAULT' } },
+  { name: 'EFI / BCD 引导层', location: '\\EFI\\Microsoft\\Boot\\BCD & bootmgfw.efi', privilege: '管理员 / 物理', trigger: 'OS 内核加载前', evasion: '开启 TestSigning / Bootkit 劫持', link: { view: 'disk', diskPath: '\\EFI\\Microsoft\\Boot' } },
+]
+
+export interface RdpLinkRow {
+  side: string
+  stage: string
+  source: string
+  eventOrKey: string
+  proves: string
+  link: CrossLink
+}
+
+export const RDP_CORRELATION_MATRIX: RdpLinkRow[] = [
+  { side: '被控端 (入站)', stage: '1. TCP 建连', source: 'RdpCoreTS/Operational', eventOrKey: 'EventID 131 / 140', proves: '记录发起连接的客户端 IP（即使认证失败也有）', link: { view: 'evtx', channel: 'Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational' } },
+  { side: '被控端 (入站)', stage: '2. NLA 预认证', source: 'RemoteConnectionManager/Operational', eventOrKey: 'EventID 1149', proves: '记录用户名、域名与源 IP（注意：不等于最终登录成功）', link: { view: 'evtx', channel: 'Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational' } },
+  { side: '被控端 (入站)', stage: '3. 账号认证', source: 'Security.evtx', eventOrKey: '4624 (Type 10/7) / 4625', proves: '确认认证成功/失败、LogonID、源 IP 与 NTLM/Kerberos', link: { view: 'evtx', channel: 'Security', query: '4624' } },
+  { side: '被控端 (入站)', stage: '4. 桌面会话', source: 'LocalSessionManager/Operational', eventOrKey: 'EventID 21 / 22 / 23 / 24 / 25', proves: '铁证进入图形桌面（21 登录 / 24 断开 / 25 重连）', link: { view: 'evtx', channel: 'Microsoft-Windows-TerminalServices-LocalSessionManager/Operational' } },
+  { side: '发起端 (出站)', stage: '5. 主动外连', source: 'RDPClient/Operational + NTUSER', eventOrKey: 'EventID 1024 / 1102 + Terminal Server Client', proves: '证明本机作为跳板机主动 RDP 连向哪些内网目标 IP', link: { view: 'registry', regMode: 'curated', regPath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Terminal Server Client\\Servers' } },
+  { side: '发起端 (出站)', stage: '6. 画面还原', source: 'RDPCache (.bmc / Cache*.bin)', eventOrKey: 'AppData\\Local\\...\\Terminal Server Client\\Cache', proves: 'BMC-Tools 可拼图还原远程桌面的窗口、命令行与敏感画面', link: { view: 'disk', diskPath: 'C:\\Users\\%user%\\AppData\\Local\\Microsoft\\Terminal Server Client\\Cache' } },
 ]

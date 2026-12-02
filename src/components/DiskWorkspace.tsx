@@ -18,6 +18,7 @@ import {
 import type { CrossLink, DiskTreeNode, PinItem, TargetsDataset } from '../data/types'
 import { buildDiskTree, collectSubtreeEntries, getAncestorPaths } from '../data/diskTree'
 import { matchDeepGuideForEntry, matchDeepGuideForPath } from '../data/deepGuides'
+import { FORENSIC_HOTSPOT_GROUPS } from '../data/hotspots'
 import { CopyButton } from './CopyButton'
 
 interface DiskWorkspaceProps {
@@ -29,25 +30,7 @@ interface DiskWorkspaceProps {
   onTogglePin: (item: PinItem) => void
 }
 
-const HOT_PATHS: { label: string; path: string; badge: string }[] = [
-  { label: '$MFT / $LogFile / $SDS', path: 'C:\\', badge: 'NTFS' },
-  { label: '$UsnJrnl:$J', path: 'C:\\$Extend', badge: 'NTFS' },
-  { label: '回收站 $I/$R', path: 'C:\\$Recycle.Bin', badge: 'Del' },
-  { label: '卷影副本 VSC', path: 'C:\\System Volume Information', badge: 'VSS' },
-  { label: 'Prefetch (.pf)', path: 'C:\\Windows\\Prefetch', badge: 'Exec' },
-  { label: 'Amcache / 26H1 DB', path: 'C:\\Windows\\AppCompat\\Programs', badge: 'Exec' },
-  { label: 'Win11 PCA', path: 'C:\\Windows\\AppCompat\\pca', badge: 'Exec' },
-  { label: '注册表 Hive 群', path: 'C:\\Windows\\System32\\config', badge: 'Reg' },
-  { label: '事件日志 EVTX', path: 'C:\\Windows\\System32\\winevt\\Logs', badge: 'EVTX' },
-  { label: 'SRUM 流量库', path: 'C:\\Windows\\System32\\sru', badge: 'ESE' },
-  { label: '计划任务 Tasks', path: 'C:\\Windows\\System32\\Tasks', badge: 'Persist' },
-  { label: 'WMI 仓库', path: 'C:\\Windows\\System32\\wbem', badge: 'Persist' },
-  { label: 'LNK & JumpLists', path: 'C:\\Users\\%user%\\AppData\\Roaming\\Microsoft\\Windows\\Recent', badge: 'Files' },
-  { label: 'Windows Defender', path: 'C:\\ProgramData\\Microsoft\\Windows Defender', badge: 'AV' },
-  { label: 'DPAPI 主密钥', path: 'C:\\Users\\%user%\\AppData\\Roaming\\Microsoft\\Protect', badge: 'Creds' },
-]
-
-type FilterMode = 'all' | 'KapeTriage' | '!SANS_Triage' | 'raw' | 'supplement'
+type FilterMode = 'all' | 'core' | 'extended' | 'raw' | 'supplement'
 
 export function DiskWorkspace({
   dataset,
@@ -73,6 +56,7 @@ export function DiskWorkspace({
     return init
   })
 
+  const [hotspotGroupId, setHotspotGroupId] = useState<string>(FORENSIC_HOTSPOT_GROUPS[0].id)
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [includeSubdirs, setIncludeSubdirs] = useState(true)
   const [localFilter, setLocalFilter] = useState('')
@@ -94,6 +78,11 @@ export function DiskWorkspace({
     })
   }, [selectedPath])
 
+  const activeHotspotGroup = useMemo(
+    () => FORENSIC_HOTSPOT_GROUPS.find((g) => g.id === hotspotGroupId) ?? FORENSIC_HOTSPOT_GROUPS[0],
+    [hotspotGroupId],
+  )
+
   const currentNode = useMemo(() => {
     return treeIndex.nodeByPath.get(selectedPath) ?? treeIndex.roots[0]
   }, [treeIndex, selectedPath])
@@ -106,8 +95,8 @@ export function DiskWorkspace({
   const filteredEntries = useMemo(() => {
     const q = localFilter.trim().toLowerCase()
     const list = baseEntries.filter((e) => {
-      if (filterMode === 'KapeTriage' && !e.triage.includes('KapeTriage')) return false
-      if (filterMode === '!SANS_Triage' && !e.triage.includes('!SANS_Triage')) return false
+      if (filterMode === 'core' && !e.triage.includes('KapeTriage')) return false
+      if (filterMode === 'extended' && !e.triage.includes('!SANS_Triage')) return false
       if (filterMode === 'raw' && !e.rawRead) return false
       if (filterMode === 'supplement' && e.source !== 'Supplement') return false
       if (!q) return true
@@ -166,7 +155,6 @@ export function DiskWorkspace({
   }
 
   const tf = treeFilter.trim().toLowerCase()
-
   const nodeMatchesTreeFilter = (node: DiskTreeNode): boolean => {
     if (!tf) return true
     if (node.name.toLowerCase().includes(tf) || node.path.toLowerCase().includes(tf)) return true
@@ -223,30 +211,49 @@ export function DiskWorkspace({
 
   return (
     <div className="workspace-grid">
-      {/* Left Pane: Virtual C:\ Disk Tree */}
+      {/* Left Pane: 43 Categorized Hotspots + Virtual C:\ Disk Tree */}
       <aside className="pane pane-left">
         <div className="pane-header">
-          <span className="pane-title">虚拟磁盘目录树</span>
-          <span className="pane-meta">{dataset.stats.totalRules.toLocaleString()} 条规则</span>
+          <span className="pane-title">高频落点 & 虚拟磁盘树</span>
+          <span className="pane-meta">{dataset.stats.totalRules.toLocaleString()} 条</span>
         </div>
 
         <div className="hot-section">
-          <div className="hot-label">高频取证落点速达</div>
-          <div className="hot-chips">
-            {HOT_PATHS.map((hp) => (
+          <div className="hot-header-row">
+            <span className="hot-label">高频取证落点速达 (43)</span>
+            <span className="hot-sub">跨磁盘/注册表/EVTX</span>
+          </div>
+          <div className="hot-tabs">
+            {FORENSIC_HOTSPOT_GROUPS.map((g) => (
               <button
-                key={hp.path}
+                key={g.id}
                 type="button"
-                className={`hot-chip ${currentNode?.path === hp.path ? 'is-active' : ''}`}
-                onClick={() => {
-                  onSelectPath(hp.path)
-                  setSelectedEntryId(null)
-                }}
+                className={`hot-tab ${hotspotGroupId === g.id ? 'is-active' : ''}`}
+                onClick={() => setHotspotGroupId(g.id)}
               >
-                <span>{hp.label}</span>
-                <span className="hot-chip-tag">{hp.badge}</span>
+                {g.shortTitle}
               </button>
             ))}
+          </div>
+          <div className="hot-chips">
+            {activeHotspotGroup.items.map((hp) => {
+              const isActiveDisk = hp.link.view === 'disk' && hp.link.diskPath === currentNode?.path
+              return (
+                <button
+                  key={hp.id}
+                  type="button"
+                  className={`hot-chip ${isActiveDisk ? 'is-active' : ''}`}
+                  title={hp.hint}
+                  onClick={() => {
+                    onNavigate(hp.link)
+                    setSelectedEntryId(null)
+                  }}
+                >
+                  <span>{hp.label}</span>
+                  <span className={`hot-chip-tag hot-tag-${hp.tag.toLowerCase()}`}>{hp.tag}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -256,13 +263,11 @@ export function DiskWorkspace({
             type="text"
             value={treeFilter}
             onChange={(e) => setTreeFilter(e.target.value)}
-            placeholder="过滤目录树 (如 Defender / WSL)..."
+            placeholder="过滤 C:\ 目录树 (如 Defender / WSL)..."
           />
         </div>
 
-        <div className="pane-scroll tree-container">
-          {treeIndex.roots.map((r) => renderTree(r))}
-        </div>
+        <div className="pane-scroll tree-container">{treeIndex.roots.map((r) => renderTree(r))}</div>
       </aside>
 
       {/* Center Pane: Artifact File List */}
@@ -272,10 +277,10 @@ export function DiskWorkspace({
             {(
               [
                 ['all', `全部 (${baseEntries.length})`],
-                ['KapeTriage', 'KapeTriage'],
-                ['!SANS_Triage', '!SANS_Triage'],
+                ['core', '⭐ 核心必采'],
+                ['extended', '📋 扩展全面'],
                 ['raw', '🔒 Raw 绕锁'],
-                ['supplement', '✨ 现代补齐'],
+                ['supplement', '✨ 扩展高危面'],
               ] as [FilterMode, string][]
             ).map(([key, label]) => (
               <button
@@ -314,11 +319,11 @@ export function DiskWorkspace({
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: '22%' }}>产物 / 规则名</th>
-                <th style={{ width: '36%' }}>磁盘路径 & 文件掩码</th>
-                <th style={{ width: '16%' }}>所属 Target</th>
-                <th style={{ width: '18%' }}>属性标签</th>
-                <th style={{ width: '8%' }}>操作</th>
+                <th style={{ width: '23%' }}>取证产物</th>
+                <th style={{ width: '37%' }}>磁盘路径 / 掩码</th>
+                <th style={{ width: '16%' }}>证据规则集</th>
+                <th style={{ width: '17%' }}>采集属性</th>
+                <th style={{ width: '7%' }}>清单</th>
               </tr>
             </thead>
             <tbody>
@@ -356,17 +361,16 @@ export function DiskWorkspace({
                           </span>
                         )}
                         {entry.recursive && <span className="badge badge-muted">递归</span>}
-                        {entry.triage.includes('KapeTriage') && (
-                          <span className="badge badge-triage">KapeTriage</span>
-                        )}
+                        {entry.triage.includes('KapeTriage') && <span className="badge badge-triage">核心必采</span>}
                         {entry.triage.includes('!SANS_Triage') && !entry.triage.includes('KapeTriage') && (
-                          <span className="badge badge-sans">SANS</span>
+                          <span className="badge badge-sans">扩展</span>
                         )}
                         {entry.source === 'Supplement' && (
                           <span className="badge badge-supp">
-                            <Sparkles size={10} /> 补齐
+                            <Sparkles size={10} /> 高危面
                           </span>
                         )}
+                        {entry.group === '!Disabled' && <span className="badge badge-muted">按需模板</span>}
                       </div>
                     </td>
                     <td>
@@ -404,7 +408,7 @@ export function DiskWorkspace({
               {filteredEntries.length > displayLimit && (
                 <tr>
                   <td colSpan={5} className="limit-cell">
-                    仅展示前 {displayLimit} / {filteredEntries.length} 条；请使用上方筛选框或展开左侧子目录精确定位。
+                    仅展示前 {displayLimit} / {filteredEntries.length} 条；请使用筛选框或展开左侧子目录精确定位。
                   </td>
                 </tr>
               )}
@@ -424,7 +428,7 @@ export function DiskWorkspace({
             <>
               <div className="inspector-head">
                 <div className="inspector-kicker">
-                  {activeEntry.source === 'Supplement' ? '现代 Windows DFIR 补齐规则' : `KapeFiles · ${activeEntry.targetFile}`}
+                  {activeEntry.source === 'Supplement' ? '高危扩展取证面 · DPAPI / MOTW / $I30 / VSC / UEFI' : `${activeEntry.group} · ${activeEntry.targetName}`}
                 </div>
                 <h2 className="inspector-title">{activeGuide ? activeGuide.title : activeEntry.name}</h2>
                 <p className="inspector-subtitle">
@@ -481,7 +485,7 @@ export function DiskWorkspace({
 
                   <div className="info-block">
                     <h4>
-                      <Terminal size={13} /> 推荐解析命令
+                      <Terminal size={13} /> 推荐解析与采集命令
                     </h4>
                     <div className="cmd-list">
                       {activeGuide.parsers.map((pr, i) => (
@@ -518,7 +522,7 @@ export function DiskWorkspace({
               ) : (
                 <div className="info-block">
                   <h4>规则摘要</h4>
-                  <p>{activeEntry.targetDesc || '社区 KAPE Target 采集规则。'}</p>
+                  <p>{activeEntry.targetDesc || 'Windows 磁盘取证采集规则。'}</p>
                   {activeEntry.comment && (
                     <p className="comment-box">
                       <strong>备注：</strong>
@@ -528,12 +532,11 @@ export function DiskWorkspace({
                 </div>
               )}
 
-              {/* Technical Rule Metadata */}
               <div className="info-block">
-                <h4>当前规则元数据</h4>
+                <h4>磁盘采集规格</h4>
                 <dl className="kv-list">
                   <div>
-                    <dt>Target 名称</dt>
+                    <dt>规则集名</dt>
                     <dd>
                       <code>{activeEntry.targetName}</code>
                     </dd>
@@ -553,7 +556,7 @@ export function DiskWorkspace({
                   <div>
                     <dt>采集方式</dt>
                     <dd>
-                      {activeEntry.rawRead ? '🔒 Raw Disk Read 绕过系统文件锁' : '标准文件读取（遇锁转 Raw 队列）'}
+                      {activeEntry.rawRead ? '🔒 Raw Disk Read 绕过系统锁' : '常规读取（遇锁降级 Raw）'}
                       {activeEntry.recursive ? ' · 递归子目录' : ''}
                     </dd>
                   </div>
@@ -566,25 +569,46 @@ export function DiskWorkspace({
                     </div>
                   )}
                   <div>
-                    <dt>所属分诊套装</dt>
-                    <dd>{activeEntry.triage.length > 0 ? activeEntry.triage.join(' · ') : '按需单选'}</dd>
+                    <dt>优先级归属</dt>
+                    <dd>
+                      {activeEntry.triage.includes('KapeTriage')
+                        ? '⭐ 核心分诊必采'
+                        : activeEntry.triage.includes('!SANS_Triage')
+                          ? '📋 扩展全面分诊'
+                          : activeEntry.source === 'Supplement'
+                            ? '✨ 高危扩展取证面'
+                            : '按需专项采集'}
+                    </dd>
                   </div>
                 </dl>
               </div>
 
               {activeEntry.source === 'KapeFiles' && (
                 <div className="info-block">
-                  <h4>快捷采集命令</h4>
-                  <div className="cmd-card">
-                    <div className="cmd-card-top">
-                      <span className="cmd-tool">KAPE 单项采集</span>
-                      <CopyButton
-                        text={`kape.exe --tsource C: --tdest C:\\tout --target ${activeEntry.targetName} --vss --tdd`}
-                      />
+                  <h4>可选工具采集参考</h4>
+                  <div className="cmd-list">
+                    <div className="cmd-card">
+                      <div className="cmd-card-top">
+                        <span className="cmd-tool">Velociraptor (开源推荐)</span>
+                        <CopyButton
+                          text={`velociraptor.exe artifacts collect Windows.KapeFiles.Targets --args '${activeEntry.targetName}=Y' --output out.zip`}
+                        />
+                      </div>
+                      <pre className="cmd-pre">
+                        {`velociraptor.exe artifacts collect Windows.KapeFiles.Targets --args '${activeEntry.targetName}=Y' --output out.zip`}
+                      </pre>
                     </div>
-                    <pre className="cmd-pre">
-                      {`kape.exe --tsource C: --tdest C:\\tout --target ${activeEntry.targetName} --vss --tdd`}
-                    </pre>
+                    <div className="cmd-card">
+                      <div className="cmd-card-top">
+                        <span className="cmd-tool">KAPE (可选 · 仅内部/政府免费)</span>
+                        <CopyButton
+                          text={`kape.exe --tsource C: --tdest C:\\tout --target ${activeEntry.targetName} --vss --tdd`}
+                        />
+                      </div>
+                      <pre className="cmd-pre">
+                        {`kape.exe --tsource C: --tdest C:\\tout --target ${activeEntry.targetName} --vss --tdd`}
+                      </pre>
+                    </div>
                   </div>
                 </div>
               )}
@@ -606,7 +630,7 @@ export function DiskWorkspace({
               )}
             </>
           ) : (
-            <div className="empty-inspector">点击左侧目录或中间列表条目查看详细取证解析说明。</div>
+            <div className="empty-inspector">点击左侧落点、目录或中间列表条目查看详细取证解析说明。</div>
           )}
         </div>
       </aside>

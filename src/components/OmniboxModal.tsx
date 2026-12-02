@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Database, FileCode2, KeyRound, Search, Shield, Sparkles, X } from 'lucide-react'
+import { BookOpen, Database, FileCode2, KeyRound, Search, Shield, Sparkles, X } from 'lucide-react'
 import type {
   CrossLink,
+  CuratedRegistryNode,
   DatabasesDataset,
   EvtxDataset,
   ModulesDataset,
+  CuratedRegistryDataset,
   RegistryDataset,
   TargetsDataset,
 } from '../data/types'
@@ -17,6 +19,7 @@ interface OmniboxModalProps {
   onNavigate: (link: CrossLink) => void
   targets: TargetsDataset | null
   registry: RegistryDataset | null
+  curatedRegistry: CuratedRegistryDataset | null
   evtx: EvtxDataset | null
   databases: DatabasesDataset | null
   modules: ModulesDataset | null
@@ -24,7 +27,7 @@ interface OmniboxModalProps {
 
 interface SearchHit {
   id: string
-  kind: 'guide' | 'disk' | 'registry' | 'evtx' | 'database' | 'module'
+  kind: 'guide' | 'curated' | 'disk' | 'registry' | 'evtx' | 'database' | 'module'
   badge: string
   title: string
   sub: string
@@ -38,6 +41,7 @@ export function OmniboxModal({
   onNavigate,
   targets,
   registry,
+  curatedRegistry,
   evtx,
   databases,
   modules,
@@ -45,6 +49,19 @@ export function OmniboxModal({
   const [query, setQuery] = useState(initialQuery)
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const flatCuratedNodes = useMemo<CuratedRegistryNode[]>(() => {
+    if (!curatedRegistry) return []
+    const out: CuratedRegistryNode[] = []
+    const walk = (nodes: CuratedRegistryNode[]) => {
+      for (const n of nodes) {
+        out.push(n)
+        if (n.children) walk(n.children)
+      }
+    }
+    walk(curatedRegistry.roots)
+    return out
+  }, [curatedRegistry])
 
   useEffect(() => {
     if (open) {
@@ -69,7 +86,7 @@ export function OmniboxModal({
 
     const out: SearchHit[] = []
 
-    // 1. Deep Guides
+    // 1. Deep Disk Guides
     for (const g of DEEP_GUIDES) {
       if (
         g.title.toLowerCase().includes(q) ||
@@ -83,16 +100,57 @@ export function OmniboxModal({
         out.push({
           id: `g-${g.id}`,
           kind: 'guide',
-          badge: '精讲',
+          badge: '磁盘精讲',
           title: g.title,
           sub: g.subtitle,
           link: { view: 'disk', diskPath: targetEntry?.path ?? 'C:\\' },
         })
       }
-      if (out.length >= 6) break
+      if (out.length >= 5) break
     }
 
-    // 2. Disk Targets
+    // 2. Curated Regedit Tree Nodes + 21 Articles
+    if (curatedRegistry) {
+      let cc = 0
+      for (const n of flatCuratedNodes) {
+        if (
+          n.name.toLowerCase().includes(q) ||
+          n.path.toLowerCase().includes(q) ||
+          n.summary.toLowerCase().includes(q) ||
+          n.aliases?.some((a) => a.toLowerCase().includes(q))
+        ) {
+          out.push({
+            id: `cur-${n.id}`,
+            kind: 'curated',
+            badge: '精校注册表',
+            title: `${n.name} — ${n.summary}`,
+            sub: n.path,
+            link: { view: 'registry', regMode: 'curated', regPath: n.path },
+          })
+          if (++cc >= 8) break
+        }
+      }
+      let ac = 0
+      for (const a of curatedRegistry.articles) {
+        if (
+          a.title.toLowerCase().includes(q) ||
+          a.summary.toLowerCase().includes(q) ||
+          a.aliases.some((al) => al.toLowerCase().includes(q))
+        ) {
+          out.push({
+            id: `art-${a.id}`,
+            kind: 'guide',
+            badge: '对照说明',
+            title: a.title,
+            sub: a.summary,
+            link: { view: 'registry', regMode: 'articles', articleId: a.id },
+          })
+          if (++ac >= 4) break
+        }
+      }
+    }
+
+    // 3. Disk Targets
     if (targets) {
       let c = 0
       for (const e of targets.entries) {
@@ -111,12 +169,12 @@ export function OmniboxModal({
             sub: `${e.path}${e.fileMask ? '\\' + e.fileMask : ''}`,
             link: { view: 'disk', diskPath: e.path },
           })
-          if (++c >= 12) break
+          if (++c >= 10) break
         }
       }
     }
 
-    // 3. EVTX
+    // 4. EVTX
     if (evtx) {
       let c = 0
       for (const e of evtx.events) {
@@ -135,12 +193,12 @@ export function OmniboxModal({
             sub: `${e.channel} (${e.provider})`,
             link: { view: 'evtx', channel: e.channel, query: e.eventId },
           })
-          if (++c >= 10) break
+          if (++c >= 8) break
         }
       }
     }
 
-    // 4. Registry
+    // 5. Offline Registry Keys
     if (registry) {
       let c = 0
       for (const k of registry.keys) {
@@ -156,14 +214,14 @@ export function OmniboxModal({
             badge: k.hive,
             title: k.description || k.keyPath.split('\\').pop() || k.keyPath,
             sub: `${k.hive}\\${k.keyPath}${k.valueName ? ` -> ${k.valueName}` : ''}`,
-            link: { view: 'registry', hive: k.hive, query: k.valueName || k.keyPath.split('\\').pop() || q },
+            link: { view: 'registry', regMode: 'hives', hive: k.hive, query: k.valueName || k.keyPath.split('\\').pop() || q },
           })
-          if (++c >= 10) break
+          if (++c >= 8) break
         }
       }
     }
 
-    // 5. Databases
+    // 6. Databases
     if (databases) {
       let c = 0
       for (const s of databases.smaps) {
@@ -180,12 +238,12 @@ export function OmniboxModal({
             sub: `${s.platform} · ${s.mapFile}`,
             link: { view: 'databases', query: s.fileName },
           })
-          if (++c >= 6) break
+          if (++c >= 5) break
         }
       }
     }
 
-    // 6. Modules
+    // 7. Modules
     if (modules) {
       let c = 0
       for (const m of modules.modules) {
@@ -193,18 +251,18 @@ export function OmniboxModal({
           out.push({
             id: m.id,
             kind: 'module',
-            badge: 'Module',
+            badge: '工具模块',
             title: m.name,
             sub: `${m.category} · ${m.description}`,
             link: { view: 'playbooks' },
           })
-          if (++c >= 5) break
+          if (++c >= 4) break
         }
       }
     }
 
     return out
-  }, [query, targets, registry, evtx, databases, modules])
+  }, [query, targets, registry, curatedRegistry, flatCuratedNodes, evtx, databases, modules])
 
   if (!open) return null
 
@@ -237,7 +295,7 @@ export function OmniboxModal({
               setQuery(e.target.value)
               setCursor(0)
             }}
-            placeholder="全局搜索 4,900+ 取证条目：路径 ($MFT / Prefetch)、EventID (4624 / 7045)、注册表 (UserAssist / USBSTOR)、软件 (AnyDesk)..."
+            placeholder="全局搜索 5,200+ 取证条目：自启动 / RunOnce / $MFT / 4624 / UserAssist / USB / AnyDesk / DPAPI..."
           />
           <button type="button" className="icon-btn" onClick={onClose}>
             <X size={16} />
@@ -258,6 +316,7 @@ export function OmniboxModal({
             >
               <span className="omni-icon">
                 {h.kind === 'guide' && <Sparkles size={14} />}
+                {h.kind === 'curated' && <BookOpen size={14} />}
                 {h.kind === 'disk' && <FileCode2 size={14} />}
                 {h.kind === 'registry' && <KeyRound size={14} />}
                 {h.kind === 'evtx' && <Shield size={14} />}
@@ -279,7 +338,7 @@ export function OmniboxModal({
           <span>
             <kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 跳转 · <kbd>Esc</kbd> 关闭
           </span>
-          <span>覆盖 2,406 磁盘规则 · 1,482 注册表键 · 474 EVTX · 88 SQLite · 465 Modules</span>
+          <span>2,406 磁盘 · 294 精校注册表 + 21 篇对照 + 1,482 离线键 · 474 EVTX · 207 数据库</span>
         </div>
       </div>
     </div>

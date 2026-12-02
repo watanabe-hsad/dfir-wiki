@@ -2,121 +2,121 @@
 
 <img src="./public/favicon.svg" width="64" height="64" alt="DFIR Wiki Logo" />
 
-# DFIR Wiki · Windows 磁盘取证资源管理器
+# DFIR Wiki
 
-**把一整块 Windows 磁盘的取证知识，装进浏览器里的「只读取证资源管理器」。**
+**Windows 磁盘取证资源管理器与实战应急知识工作台**
 
-*点开 `C:\`，从 `$MFT` 到 Win11 26H2 `Inventory*.db`，一站式速查 **4,900+** 条经实战核验的磁盘路径、注册表键、EVTX EventID、SQLite/ESE 数据库与一键解析命令。*
+*把一整块 Windows 磁盘与注册表的取证知识，放进浏览器里可展开、可检索、可交叉印证的「只读取证资源管理器」。*
 
 <p>
   <a href="https://hsad.xyz/dfir-wiki/">
-    <img src="https://img.shields.io/badge/Live%20Demo-在线立即体验-0969da?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Demo" />
+    <img src="https://img.shields.io/badge/Live%20Demo-在线打开-0969da?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Demo" />
   </a>
-  <img src="https://img.shields.io/badge/Disk%20Rules-2,406-059669?style=for-the-badge" alt="Disk Rules" />
-  <img src="https://img.shields.io/badge/Registry%20Keys-1,482-d97706?style=for-the-badge" alt="Registry Keys" />
+  <img src="https://img.shields.io/badge/Disk%20Artifacts-2,406-059669?style=for-the-badge" alt="Disk Artifacts" />
+  <img src="https://img.shields.io/badge/Registry-294%20Tree%20%2B%201,482%20Keys-d97706?style=for-the-badge" alt="Registry" />
   <img src="https://img.shields.io/badge/EVTX%20Maps-474-7c3aed?style=for-the-badge" alt="EVTX Maps" />
-  <img src="https://img.shields.io/badge/KAPE%20Modules-465-0284c7?style=for-the-badge" alt="KAPE Modules" />
+  <img src="https://img.shields.io/badge/Playbooks%20%26%20Engines-8%20%C3%97%204-0284c7?style=for-the-badge" alt="Playbooks and Engines" />
   <img src="https://img.shields.io/badge/License-MIT-111827?style=for-the-badge" alt="MIT License" />
 </p>
 
 <p>
-  <a href="https://hsad.xyz/dfir-wiki/">🌐 在线打开</a> ·
-  <a href="#-为什么做-dfir-wiki">⚡ 核心痛点</a> ·
-  <a href="#-五大取证工作区全景">🧭 功能全景</a> ·
-  <a href="#-kape-2026-授权变局与开源平替">🔓 2026 开源平替</a> ·
-  <a href="#-本地运行与二次开发">🚀 本地运行</a>
+  <a href="https://hsad.xyz/dfir-wiki/">🌐 在线体验</a> ·
+  <a href="#-设计理念">⚡ 设计理念</a> ·
+  <a href="#-五大取证工作区">🧭 五大工作区</a> ·
+  <a href="#-多引擎采集工作台与现场解码器">🧰 采集工作台</a> ·
+  <a href="#-本地开发与构建">🚀 本地运行</a>
 </p>
 
 </div>
 
 ---
 
-### 🖥️ 像打开一块挂载好的取证镜像一样查阅 DFIR 知识
+### 🖥️ 像挂载了一块只存取证镜像一样查阅 Windows DFIR
 
-> 站点为**纯前端只读知识库**，绝不读取本机磁盘、不执行任何命令。支持**浅色资源管理器**与**深色取证终端**双主题一键切换，支持 `Ctrl+K` / `/` 毫秒级全局搜索与 URL 深链分享。
+> **100% 纯前端只读知识站**——零后端、不接触本机磁盘、不连接真实注册表、不执行任何外部命令。内置 **43 个高频取证落点速达**、`Ctrl+K` / `/` 毫秒级全局搜索、**浅色资源管理器 / 深色取证终端**双主题与 URL 深链共享。
 
-![DFIR Wiki 虚拟 C 盘取证资源管理器](./assets/preview-disk.png)
+![DFIR Wiki 虚拟 C 盘取证资源管理器与 43 个分类高频落点](./assets/preview-disk.png)
 
 <details open>
-<summary><b>🌙 深色取证终端（EVTX 474 条 EventID 映射 &amp; 清空日志残留恢复）与 🧰 KAPE / 开源 EZ Tools 命令工作台</b></summary>
+<summary><b>🔑 交互式注册表取证树与离线 Hive 联动 · 🧰 四引擎应急采集工作台 · 🌙 深色 EVTX 终端</b></summary>
 
 <br/>
 
-![DFIR Wiki 深色模式 EVTX 工作区](./assets/preview-evtx-dark.png)
+![DFIR Wiki 交互式注册表树与离线取证键联动](./assets/preview-registry.png)
 
 <br/>
 
-![DFIR Wiki KAPE 与开源 EZ Tools 命令生成器](./assets/preview-builder.png)
+![DFIR Wiki 多引擎应急采集与解析工作台](./assets/preview-builder.png)
+
+<br/>
+
+![DFIR Wiki 深色模式 EVTX 映射与清空日志残留恢复](./assets/preview-evtx-dark.png)
 
 </details>
 
 ---
 
-## ⚡ 为什么做 DFIR Wiki？
+## ⚡ 设计理念
 
-做过 Windows 应急响应（IR）与电子数据取证的同学，一定踩过这四个坑：
+一线 Windows 应急响应（IR）与数字取证分析中，真正拖慢研判的往往不是“工具不会敲”，而是三个结构性问题：
 
-1. **资料太散**：KAPE Targets 在一个仓库，RECmd Batch 在第二个仓库，EvtxECmd Maps 在第三个仓库，SQLECmd Maps 在第四个仓库，SANS 海报是静态 PDF，排查时要在十几个网页和文档里反复切屏。
-2. **只列路径，不讲「证据边界」**：很多清单只告诉你“去查 Amcache / ShimCache / RCM 1149”，却没写**它不能单独证明什么**——于是新手把 `Amcache` 当成“程序一定运行过”、把 `RCM 1149` 当成“攻击者登录成功”、忘了重放脏 Hive `.LOG1/.LOG2`、甚至漏掉了 **Win11 26H1/26H2 已把 Amcache Root 迁到 `Inventory*.db` SQLite**。
-3. **KapeFiles 也有现代盲区**：原生 `KapeFiles` 出于合规等原因并未内置 **DPAPI MasterKeys / Credential Manager / Vault**、**NTFS `:Zone.Identifier` (MOTW)**、**目录 `$I30` Slack**、**User CrashDumps**、**UEFI `\EFI\Microsoft\Boot`** 等关键路径。
-4. **2026 年 KAPE 商业授权变局**：自 **2026 年 1 月 1 日**起，Kroll 正式停止 KAPE 商业第三方 IR 授权（仅政府/执法、教育科研与企业内部自用免费）。第三方应急响应团队急需一份**复用 KapeFiles 采集路径知识 + 无缝对接开源 `.NET 10` EZ Tools CLI** 的现代工作台。
+1. **证据面高度碎片化**：磁盘路径、注册表启动机制、离线 Hive 批处理、EVTX EventID、SQLite/ESE 数据库结构与调查剧本分散在数十份仓库、博客和静态 PDF 中，实战切屏成本极高。
+2. **只给路径，不给「证据边界」**：很多速查表把 `Amcache`、`ShimCache`、`RunOnce` 或 `RCM 1149` 一笔带过，却不说明**它不能单独证明什么**——导致把存在性误判为执行铁证、把预认证误判为登录成功、漏掉重放脏 Hive `.LOG1/.LOG2`、或忽略 **Win11 26H1/26H2 将 Amcache 迁入 `Inventory*.db` SQLite** 等最新变化。
+3. **逻辑机制与离线取证脱节**：排查注册表时既需要理解 `HKCR`、`CurrentControlSet`、`Wow6432Node` 与 `Run / RunOnce` 的系统触发逻辑，也需要立刻拿到离线 Hive（`SYSTEM / SOFTWARE / NTUSER.DAT / UsrClass.dat`）与可执行的解析命令；同时采集方案必须保持**工具中立**，不绑定任何单一闭源工具。
 
-**DFIR Wiki** 延续姐妹项目 [regedit-wiki](https://github.com/watanabe-hsad/regedit-wiki)「**看起来像原生工具，用起来是严谨知识站**」的设计理念，将 Windows 磁盘取证全生态彻底重构为一站式交互工作台：
+**DFIR Wiki** 以「**像原生取证工具一样浏览，像权威手册一样严谨**」为核心标准构建：
 
-> **不仅告诉你证据藏在磁盘哪一层，还告诉你：它能证明什么、不能单独证明什么、需要怎么绕锁采集、怎么恢复被清除的残留、以及该和哪几份证据交叉印证。**
+> **不只告诉你证据藏在磁盘或注册表的哪一层，更明确回答五个问题：系统何时写入它、它能证明什么、它不能单独证明什么、如何绕锁采集与恢复反取证残留、以及应该与哪几类证据交叉印证。**
 
 ---
 
-## 🧭 五大取证工作区全景
+## 🧭 五大取证工作区
 
-| 工作区 | 覆盖规模 | 核心能力 |
+| 工作区 | 知识规模 | 核心能力 |
 | :--- | :--- | :--- |
-| **1. `C:\` 磁盘取证资源管理器** | **431** 份 `KapeFiles` Targets + **12** 项现代 Windows 补齐 = **2,406 条规则** | 将全部采集路径合成为真实可展开的 `C:\` 与 `\EFI\` 虚拟磁盘树；15 个高频落点一键直达；标记 `🔒 Raw` 绕锁、`KapeTriage`、`!SANS_Triage`、`✨ 补齐`；右侧内置深度中文取证精讲与「证据边界」警告 |
-| **2. 离线注册表 Hives 浏览器** | **11** 类 Hive · **1,482** 个去重取证键 · **69** 个 `RegistryPlugins` | 合并去重全部 20 份 `RECmd` 批处理（`Kroll_Batch` / `DFIRBatch` / `RegistryASEPs` 等）+ 139 项 `RegistryExplorerBookmarks` + 69 个二进制解析插件；一键生成 `RECmd --nl false` 与 `rla` 脏 Hive 重放命令 |
-| **3. 事件日志 EVTX 映射中心** | **74** 个日志通道 · **474** 条 `EvtxECmd` EventID 映射 | 8 大攻击阶段一键筛选（登录横向 / RDP 链路 / 账号提权 / 进程脚本 / 持久化 / SMB 与 WinRM / 防御对抗与清日志 / 开关机与外设）；展示全部 BinXML 标准化提取列与 `EvtxECmd --rr` Chunk Slack / 清空残留恢复命令 |
-| **4. SQLite & ESE 数据库视图** | **5** 大 ESE 库 · **8** 类 Win10/11 原生 SQLite · **88** 份 `.smap` · **106** 条磁盘路径 | 覆盖 `SRUDB.dat`、`SUM`、`Windows.edb`、`WebCacheV01.dat`、`ntds.dit`、Win11 26H1+ `Inventory*.db`、`ActivitiesCache.db`、`ukg.db` (Recall)、`wpndatabase.db`、`qmgr.db`、`mpenginedb.db` 及全部 `SQLECmd` 指纹 SQL |
-| **5. 调查剧本 & KAPE 工作台** | **8** 大实战剧本 · **9** 维执行对比矩阵 · **36** 套 Compound · **465** 个 Modules | 涵盖执行溯源、Timestomping、持久化、RDP 横向、USB 6 步溯源、文件访问、RMM/云盘外传、反取证恢复；内置交互式 **KAPE & 开源 EZ Tools 命令生成器**（实时计算递归展开叶节点数与规则数） |
+| **1. `C:\` 磁盘取证** | **2,406** 条结构化磁盘取证路径（覆盖 NTFS、执行、用户活动、现代 Win11、66+ RMM、DPAPI、MOTW、`$I30`、VSC、UEFI 等） | 实时生成可交互 `C:\` 与 `\EFI\` 虚拟磁盘树；顶部内置 **43 个分类高频落点速达**（持久化 9 / 执行 8 / NTFS 7 / 活动 8 / 横向与 USB 7 / AV 与远控 4，跨工作区直达）；按 `🔒 Raw 绕锁` / `⭐ 核心必采` / `✨ 高危面` 自动排序，右侧提供深度中文精讲与证据边界卡片 |
+| **2. 注册表取证** | **294** 个核心树节点 · **139** 条示例值 · **21** 篇机制对照 · **1,482** 个离线 Hive 键 · **69** 个二进制解析插件 | 四视图无缝贯通：① 5 根键可展开逻辑树（含适用范围、读写时机、生效条件、证据边界，并自动关联下方全部离线 Hive 规则与 `RECmd --nl false` 命令）；② 21 篇高频机制深度对照（`Run vs RunOnce`、`HKCU vs HKLM`、`TaskCache vs XML`、`服务/计划任务/Run` 等）；③ 11 类离线 Hive 全量检索；④ 69 个二进制结构体解析插件 |
+| **3. 事件日志 EVTX** | **74** 个日志通道 · **474** 条 EventID 映射 | 8 大攻击阶段一键筛选（登录横向 / RDP 链路 / 账号提权 / 进程脚本 / 持久化 / SMB 与远程管理 / 防御对抗与清日志 / 开关机与外设）；完整展示标准化提取字段与 `EvtxECmd --rr` Chunk Slack / 清空残留恢复命令 |
+| **4. SQLite & ESE 数据库** | **5** 大 ESE · **8** 类 Win10/11 原生 SQLite · **88** 份指纹解析规则 · **106** 条磁盘路径 | 覆盖 `SRUDB.dat`、`SUM`、`Windows.edb`、`WebCacheV01.dat`、`ntds.dit`、Win11 26H1+ `Inventory*.db`、`ActivitiesCache.db`、`ukg.db` (Recall)、`wpndatabase.db`、`qmgr.db`、`mpenginedb.db` 及全部 `IdentifyQuery` 抗改名指纹 SQL |
+| **5. 剧本 & 采集工作台** | **8** 大实战剧本 · **3** 大对比矩阵 · **4** 采集引擎 · 现场解码器 · **465** 工具模块 | 涵盖「9 大执行证据对比」「14 处 Windows 持久化落点」「RDP 入站/出站 6 步链路」三大速查矩阵；按 6 种应急场景 × 12 大证据域生成多引擎采集解析方案；内置纯本地取证解码器 |
 
-### ✨ 贴合实战的细节体验
-- **⚡ `Ctrl+K` / `/` 全局毫秒搜索**：跨磁盘路径、注册表键、EVTX EventID、SQLite 数据库、KAPE Modules 与深度精讲同步检索（例如直接搜 `4624`、`UserAssist`、`AnyDesk`、`Timestomping`、`外传`、`DPAPI`）。
-- **📌 本地案件取证清单（Pinboard）**：排查时随时钉选任意磁盘路径/注册表键/EventID，自动聚合并导出 **Markdown 排查清单** 或对应的 **`kape.exe` 采集命令**（纯 `localStorage` 本地存储，零后端）。
-- **🔗 交叉印证深链跳转**：右侧知识面板与 8 大剧本中的每一条关联证据都可点击直达对应工作区，URL 自动同步状态，刷新或发给同事直接定位到同一处。
-
----
-
-## 🔬 硬核补齐：比原生 `KapeFiles` 更全
-
-我们对官方闭源 `kape.exe`（v1.3.0.2）做了二进制级 `.NET` 元数据与字符串核验，证实其本身**不含任何硬编码取证路径**（采集规则 100% 来自外部 `KapeFiles` YAML，底层通过 Costura 封装 `RawCopy_ERZ` + `RawDiskLib` + `DiscUtils` 实现 Raw Disk Read 绕锁与 VHDX 打包）。
-
-同时，针对 `KapeFiles`（2026-11 最新版）的覆盖盲区，**DFIR Wiki** 额外显式补齐了 **12 项现代 Windows 磁盘取证关键规则**（界面标注 `✨ 补齐`）：
-
-- **DPAPI 主密钥与凭证保险库**：用户/机器 `Protect\`、`Credentials\`、`Vault\`
-- **Mark of the Web (MOTW)**：下载文件 NTFS ADS `:Zone.Identifier`（`ZoneId` / `ReferrerUrl` / `HostUrl`）
-- **NTFS `$I30` 目录索引 Slack**：文件已删且 `$MFT` 被覆写后的最后一道恢复防线
-- **Volume Shadow Copies (VSC)**：`System Volume Information` 原始影卷与 `VSCMount` / `--vss` 挂载策略
-- **User CrashDumps (`LocalDumps`)** 与 **UEFI `\EFI\Microsoft\Boot\BCD` / `bootmgfw.efi`**
+### ✨ 面向实战的效率设计
+- **⚡ `Ctrl+K` / `/` 全局毫秒检索**：支持中文别名直搜（如 `自启动`、`RunOnce`、`Timestomping`、`外传`、`4624`、`UserAssist`、`AnyDesk`、`DPAPI`），同步检索核心注册表、21 篇机制对照、磁盘路径、EVTX 与数据库。
+- **📌 本地案件清单（Pinboard）**：排查过程中随时钉选任意磁盘路径、注册表键、EventID 或数据库，自动聚合导出 **Markdown 排查清单**、**Velociraptor 开源采集命令** 与可选 KAPE 命令（纯 `localStorage` 存储，不上传任何数据）。
+- **🔗 交叉印证深链**：每张精讲卡片、机制对照与实战剧本都支持点击跳转至关联工作区的精确节点，URL 状态实时同步，刷新或发给协作者直接定位到同一位置。
 
 ---
 
-## 🔓 KAPE 2026 授权变局与开源平替
+## 🧰 多引擎采集工作台与现场解码器
+
+采集工作台坚持**工具中立、按证据域驱动**：先选择应急响应场景（5 分钟极速分诊 / 标准全量 / 勒索与外传 / 持久化深查 / 域控与服务器 / USB 涉密溯源），再按 **12 大证据域**精细勾选，右侧实时计算覆盖规则数、预估体积与 Raw 绕锁域数，并自由切换 **4 种输出模式**：
 
 ```mermaid
 flowchart LR
-    Src["挂载取证镜像 (Arsenal Image Mounter)<br/>或实时 Windows 终端"] --> Col{"采集引擎选型"}
-    Col -->|"企业内部 / 政府 / 科研 (免费)"| KAPE["KAPE (kape.exe)<br/>KapeTriage / !SANS_Triage<br/>--vss --tdd --vhdx"]
-    Col -->|"第三方商业 IR (规避 2026 限制)"| OSS["Velociraptor / 自研 Raw NTFS 采集器<br/>直接消费 KapeFiles 431 份开源 YAML 规则"]
-    KAPE --> Parse["Eric Zimmerman .NET 10 开源 CLI<br/>MFTECmd · EvtxECmd --rr · RECmd --nl false<br/>PECmd · AmcacheParser · LECmd · JLECmd · SQLECmd"]
-    OSS --> Parse
-    Parse --> View["Timeline Explorer / SIEM / SQLite 关联分析"]
+    Select["按 6 大场景预设 × 12 证据域勾选"] --> E1["① 开源全流程脚本 (推荐)<br/>PowerShell + VSCMount + RawCopy<br/>+ EZ Tools .NET 10 + Hayabusa"]
+    Select --> E2["② Velociraptor (开源企业级)<br/>单文件离线采集器 · 原生 NTFS 绕锁<br/>商业第三方 IR 零授权限制"]
+    Select --> E3["③ 离线分步解析清单<br/>E01 / VHDX (AIM / ewfmount)<br/>逐域解析命令与取证用途"]
+    Select --> E4["④ KAPE (可选推荐)<br/>自动提示 2026 商业授权边界<br/>仅内部应急 / 政府 / 科研免费"]
 ```
 
-在「**剧本 & KAPE 工作台 → 命令生成器**」中，每次勾选采集组合与开关时，界面会**同屏生成**：
-1. 对应的 `kape.exe` 命令行（实时递归统计展开的基础 Targets 数与规则数）；
-2. 零商业授权限制的 **Velociraptor + `.NET 10` 开源 EZ Tools CLI** 离线批处理脚本（除依赖 Windows ESE 的 `SrumECmd`/`SumECmd` 外，其余 CLI 均可自包含编译运行在 **Linux / macOS / Windows**）。
+### 🔬 零依赖「现场解码器」（纯浏览器离线计算）
+- **多格式时间戳自动识别**：粘贴 10 进制 **Windows FILETIME**、注册表 8 字节 **Hex Little-Endian**（如 `ShutdownTime`）、**Chrome/Edge WebKit 微秒**、**Firefox Unix 微秒**、**Unix 秒/毫秒** 或 **OLE Automation Date**，自动消除跨世纪误判，同步输出 **UTC** 与 **UTC+8（北京）**。
+- **UserAssist ROT-13 解码**：粘贴 `UserAssist\Count` 混淆值名即时还原程序路径与 KnownFolder GUID。
+- **PowerShell `-EncodedCommand` 解码**：支持 UTF-16LE（`powershell -enc`）与 UTF-8 Base64 纯文本只读安全还原。
 
 ---
 
-## 🚀 本地运行与二次开发
+## 🔬 现代 Windows 与高危面全覆盖
+
+在常规系统日志与文件之外，DFIR Wiki 将近年来应急响应中最容易漏查的关键高危面纳入统一索引与精讲：
+
+- **Windows 11 新一代产物**：26H1/26H2 `Inventory*.db`（新一代 Amcache SQLite）、Win11 PCA（`PcaAppLaunchDic.txt`）、UWP Notepad 未保存草稿（`TabState`）、Windows Search SQLite（`Windows.db`）、Copilot+ Recall（`ukg.db`）、Defender `mpenginedb.db`
+- **凭据与隔离绕过面**：DPAPI 用户/机器主密钥（`Protect\`）、Credential Manager、Windows Vault、NTFS `:Zone.Identifier`（MOTW 下载来源流）
+- **深度反取证恢复面**：NTFS `$I30` 目录索引 Slack、Volume Shadow Copies（`System Volume Information`）、`EvtxECmd --rr` 清空日志 Chunk 恢复、脏 Hive `.LOG1/.LOG2` 重放、User CrashDumps 与 UEFI `\EFI\Microsoft\Boot\BCD`
+
+---
+
+## 🚀 本地开发与构建
 
 环境要求：Node.js `>= 20`（推荐 Node 22+）。
 
@@ -127,9 +127,9 @@ npm install
 npm run dev
 ```
 
-浏览器打开 `http://localhost:5173/dfir-wiki/`。
+浏览器访问 `http://localhost:5173/dfir-wiki/`。
 
-生产构建与类型检查：
+类型检查与生产构建：
 
 ```bash
 npm run typecheck
@@ -137,38 +137,39 @@ npm run build
 npm run preview
 ```
 
-### 项目结构
+### 目录结构
 
 ```text
 dfir-wiki/
 ├── public/data/
-│   ├── targets.json        # 431 KapeFiles Targets + 12 Supplements (2,406 规则) & 36 Compounds
-│   ├── registry.json       # 11 Hives · 1,482 去重取证键 & 69 RegistryPlugins
-│   ├── evtx.json           # 74 Channels · 474 EvtxECmd EventID Maps (含攻击阶段标签)
-│   ├── databases.json      # 5 ESE · 8 原生 SQLite · 88 SQLECmd Maps · 106 SQLite 路径
-│   └── modules.json        # 465 KAPE Modules & 704 Processors
+│   ├── targets.json         # 2,406 磁盘取证规则 & 36 套组合规则集
+│   ├── registry-tree.json   # 5 根键核心注册表树（294 节点 · 139 示例值 · 21 篇机制对照）
+│   ├── registry.json        # 11 类离线 Hive · 1,482 取证键 & 69 个二进制解析插件
+│   ├── evtx.json            # 74 日志通道 · 474 条 EventID 映射（含 8 大攻击阶段标签）
+│   ├── databases.json       # 5 大 ESE · 8 类原生 SQLite · 88 指纹规则 · 106 磁盘路径
+│   └── modules.json         # 465 解析器模块与 704 命令行模板
 ├── src/
 │   ├── data/
-│   │   ├── diskTree.ts     # 虚拟 Windows C:\ & \EFI\ 磁盘树实时构建引擎
-│   │   ├── deepGuides.ts   # 核心取证产物深度中文精讲与「证据边界」卡片
-│   │   └── playbooks.ts    # 8 大实战调查剧本 & 9 维程序执行对比矩阵
-│   └── components/         # 5 大工作区 + 全局 Omnibox + 本地案件清单抽屉
+│   │   ├── diskTree.ts      # 虚拟 Windows C:\ & \EFI\ 磁盘树实时构建引擎
+│   │   ├── hotspots.ts      # 43 个分类高频取证落点（跨磁盘 / 注册表 / EVTX）
+│   │   ├── deepGuides.ts    # 核心磁盘取证产物深度中文精讲与「证据边界」
+│   │   └── playbooks.ts     # 8 大实战剧本 + 执行 / 持久化 / RDP 三大对比矩阵
+│   └── components/          # 5 大工作区 + 现场解码器 + 全局 Omnibox + 本地案件清单
 └── .github/workflows/
-    └── pages.yml           # 推送 main 自动构建部署 GitHub Pages
+    └── pages.yml            # 推送 main 自动构建并部署 GitHub Pages
 ```
 
 ---
 
-## 🙏 致谢与数据源
+## 🙏 致谢与社区生态
 
-本项目结构化知识库提取、核验并重构自以下开源 DFIR 社区项目（特此致敬）：
+本项目为独立整理与构建的开源知识工作台，部分结构化规则索引与命令行参考致敬以下 DFIR 开源社区项目：
 
-- [Eric Zimmerman](https://github.com/EricZimmerman) 及其全部开源取证工具链（[KapeFiles](https://github.com/EricZimmerman/KapeFiles)、[KapeDocs](https://github.com/EricZimmerman/KapeDocs)、[RECmd](https://github.com/EricZimmerman/RECmd)、[Registry](https://github.com/EricZimmerman/Registry)、[RegistryPlugins](https://github.com/EricZimmerman/RegistryPlugins)、[RegistryExplorerBookmarks](https://github.com/EricZimmerman/RegistryExplorerBookmarks)、[evtx / EvtxECmd](https://github.com/EricZimmerman/evtx)、[SQLECmd](https://github.com/EricZimmerman/SQLECmd)、[MFTECmd](https://github.com/EricZimmerman/MFTECmd)、[AmcacheParser](https://github.com/EricZimmerman/AmcacheParser) 等）
-- SANS DFIR 与 KapeFiles 全球社区贡献者
-- 姐妹项目灵感：[watanabe-hsad/regedit-wiki](https://github.com/watanabe-hsad/regedit-wiki)
+- [Eric Zimmerman](https://github.com/EricZimmerman) 开源取证工具链（`MFTECmd`、`EvtxECmd`、`RECmd`、`RegistryPlugins`、`SQLECmd`、`PECmd`、`AmcacheParser`、`LECmd`、`JLECmd`、`KapeFiles` 等）
+- [Velociraptor](https://github.com/Velocidex/velociraptor)、[Hayabusa](https://github.com/Yamato-Security/hayabusa) 与 SANS DFIR 全球取证社区
 
 ---
 
 ## 📄 License
 
-本项目代码采用 [MIT License](./LICENSE) 开源。界面仅参考文件资源管理器与取证工作台的信息结构，为独立安全教育与研究项目，与 Microsoft 及 Kroll 无任何隶属关系。
+本项目采用 [MIT License](./LICENSE) 开源。界面仅参考经典资源管理器与取证工作台的信息结构，为独立安全教育与研究项目，与 Microsoft、Kroll 及任何商业厂商无隶属关系。

@@ -17,12 +17,13 @@ import type {
   EvtxDataset,
   ModulesDataset,
   PinItem,
+  CuratedRegistryDataset,
   RegistryDataset,
   TargetsDataset,
   WorkspaceId,
 } from './data/types'
 import { DiskWorkspace } from './components/DiskWorkspace'
-import { RegistryWorkspace } from './components/RegistryWorkspace'
+import { RegistryWorkspace, type RegistrySubMode } from './components/RegistryWorkspace'
 import { EvtxWorkspace } from './components/EvtxWorkspace'
 import { DatabaseWorkspace } from './components/DatabaseWorkspace'
 import { PlaybooksWorkspace } from './components/PlaybooksWorkspace'
@@ -31,11 +32,15 @@ import { PinboardDrawer } from './components/PinboardDrawer'
 
 const PIN_STORAGE_KEY = 'dfir-wiki-pins-v1'
 const THEME_STORAGE_KEY = 'dfir-wiki-theme-v1'
+const DEFAULT_CURATED_REG = 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
 
 function readUrlState(): {
   view: WorkspaceId
   path: string
   hive: string
+  regMode: RegistrySubMode
+  regPath: string
+  articleId: string
   channel: string
   q: string
 } {
@@ -45,10 +50,16 @@ function readUrlState(): {
     rawView === 'registry' || rawView === 'evtx' || rawView === 'databases' || rawView === 'playbooks'
       ? rawView
       : 'disk'
+  const rawRegMode = sp.get('regMode')
+  const regMode: RegistrySubMode =
+    rawRegMode === 'articles' || rawRegMode === 'hives' || rawRegMode === 'plugins' ? rawRegMode : 'curated'
   return {
     view,
     path: sp.get('path') || 'C:\\',
     hive: sp.get('hive') || 'SYSTEM',
+    regMode,
+    regPath: sp.get('regPath') || DEFAULT_CURATED_REG,
+    articleId: sp.get('article') || 'run-vs-runonce',
     channel: sp.get('channel') || 'Security',
     q: sp.get('q') || '',
   }
@@ -59,6 +70,9 @@ export function App() {
 
   const [view, setView] = useState<WorkspaceId>(initial.view)
   const [diskPath, setDiskPath] = useState<string>(initial.path)
+  const [regMode, setRegMode] = useState<RegistrySubMode>(initial.regMode)
+  const [curatedRegPath, setCuratedRegPath] = useState<string>(initial.regPath)
+  const [articleId, setArticleId] = useState<string>(initial.articleId)
   const [regHive, setRegHive] = useState<string>(initial.hive)
   const [regQuery, setRegQuery] = useState<string>(initial.view === 'registry' ? initial.q : '')
   const [evtxChannel, setEvtxChannel] = useState<string>(initial.channel)
@@ -68,6 +82,7 @@ export function App() {
 
   const [targets, setTargets] = useState<TargetsDataset | null>(null)
   const [registry, setRegistry] = useState<RegistryDataset | null>(null)
+  const [curatedRegistry, setCuratedRegistry] = useState<CuratedRegistryDataset | null>(null)
   const [evtx, setEvtx] = useState<EvtxDataset | null>(null)
   const [databases, setDatabases] = useState<DatabasesDataset | null>(null)
   const [modules, setModules] = useState<ModulesDataset | null>(null)
@@ -118,13 +133,15 @@ export function App() {
     Promise.all([
       fetch(`${base}data/targets.json`).then((r) => r.json() as Promise<TargetsDataset>),
       fetch(`${base}data/registry.json`).then((r) => r.json() as Promise<RegistryDataset>),
+      fetch(`${base}data/registry-tree.json`).then((r) => r.json() as Promise<CuratedRegistryDataset>),
       fetch(`${base}data/evtx.json`).then((r) => r.json() as Promise<EvtxDataset>),
       fetch(`${base}data/databases.json`).then((r) => r.json() as Promise<DatabasesDataset>),
       fetch(`${base}data/modules.json`).then((r) => r.json() as Promise<ModulesDataset>),
     ])
-      .then(([t, r, e, d, m]) => {
+      .then(([t, r, cr, e, d, m]) => {
         setTargets(t)
         setRegistry(r)
+        setCuratedRegistry(cr)
         setEvtx(e)
         setDatabases(d)
         setModules(m)
@@ -139,11 +156,16 @@ export function App() {
     const sp = new URLSearchParams()
     sp.set('view', view)
     if (view === 'disk') sp.set('path', diskPath)
-    if (view === 'registry') sp.set('hive', regHive)
+    if (view === 'registry') {
+      sp.set('regMode', regMode)
+      if (regMode === 'curated') sp.set('regPath', curatedRegPath)
+      if (regMode === 'articles') sp.set('article', articleId)
+      if (regMode === 'hives') sp.set('hive', regHive)
+    }
     if (view === 'evtx') sp.set('channel', evtxChannel)
     const nextUrl = `${window.location.pathname}?${sp.toString()}`
     window.history.replaceState(null, '', nextUrl)
-  }, [view, diskPath, regHive, evtxChannel])
+  }, [view, diskPath, regMode, curatedRegPath, articleId, regHive, evtxChannel])
 
   // Global keyboard shortcuts (Ctrl+K, Cmd+K, /)
   useEffect(() => {
@@ -153,7 +175,10 @@ export function App() {
         setOmniOpen((o) => !o)
         return
       }
-      if (e.key === '/' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      if (
+        e.key === '/' &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
         e.preventDefault()
         setOmniOpen(true)
       }
@@ -176,9 +201,17 @@ export function App() {
   const handleNavigate = useCallback((link: CrossLink) => {
     setView(link.view)
     if (link.diskPath) setDiskPath(link.diskPath)
-    if (link.hive) setRegHive(link.hive)
+    if (link.view === 'registry') {
+      if (link.regMode) setRegMode(link.regMode)
+      else if (link.regPath) setRegMode('curated')
+      else if (link.articleId) setRegMode('articles')
+      else if (link.hive) setRegMode('hives')
+      if (link.regPath) setCuratedRegPath(link.regPath)
+      if (link.articleId) setArticleId(link.articleId)
+      if (link.hive) setRegHive(link.hive)
+      setRegQuery(link.query ?? '')
+    }
     if (link.channel) setEvtxChannel(link.channel)
-    if (link.view === 'registry') setRegQuery(link.query ?? '')
     if (link.view === 'evtx') setEvtxQuery(link.query ?? '')
     if (link.view === 'databases') setDbQuery(link.query ?? '')
     setNavNonce((n) => n + 1)
@@ -186,19 +219,32 @@ export function App() {
 
   const addressDisplay = useMemo(() => {
     if (view === 'disk') return `ForensicImage\\${diskPath}`
-    if (view === 'registry') return `RegistryHives\\${regHive}`
-    if (view === 'evtx') return `C:\\Windows\\System32\\winevt\\Logs\\${evtxChannel === 'ALL' ? '*.evtx' : evtxChannel.replaceAll('/', '%4') + '.evtx'}`
+    if (view === 'registry') {
+      if (regMode === 'curated') return `Computer\\${curatedRegPath}`
+      if (regMode === 'articles') return `Registry\\ComparisonArticles\\${articleId}`
+      if (regMode === 'plugins') return 'Registry\\BinaryDecoderPlugins'
+      return `OfflineHives\\${regHive}`
+    }
+    if (view === 'evtx') {
+      return `C:\\Windows\\System32\\winevt\\Logs\\${evtxChannel === 'ALL' ? '*.evtx' : evtxChannel.replaceAll('/', '%4') + '.evtx'}`
+    }
     if (view === 'databases') return 'ForensicDatabases\\SQLite_and_ESE'
-    return 'DFIR\\Playbooks_and_KAPE_Workbench'
-  }, [view, diskPath, regHive, evtxChannel])
+    return 'DFIR\\Playbooks_and_Forensics_Workbench'
+  }, [view, diskPath, regMode, curatedRegPath, articleId, regHive, evtxChannel])
 
   const dbTotal = databases
     ? databases.ese.length + databases.nativeSqlite.length + databases.smaps.length + databases.kapeSqlitePaths.length
     : 207
 
+  const regTotalLabel =
+    curatedRegistry && registry
+      ? `${curatedRegistry.stats.totalNodes} 精校 · ${registry.keys.length.toLocaleString()}`
+      : '294 · 1,482'
+
+  const allReady = Boolean(targets && registry && curatedRegistry && evtx && databases && modules)
+
   return (
     <div className="app-shell">
-      {/* Titlebar */}
       <header className="titlebar">
         <div className="titlebar-brand">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="brand-mark" />
@@ -223,8 +269,8 @@ export function App() {
             onClick={() => setView('registry')}
           >
             <KeyRound size={14} />
-            <span>注册表 Hives</span>
-            <span className="tab-count">{registry ? registry.keys.length.toLocaleString() : '1,482'}</span>
+            <span>注册表取证</span>
+            <span className="tab-count">{regTotalLabel}</span>
           </button>
           <button
             type="button"
@@ -250,8 +296,8 @@ export function App() {
             onClick={() => setView('playbooks')}
           >
             <Compass size={14} />
-            <span>剧本 & KAPE 工作台</span>
-            <span className="tab-count">{modules ? modules.modules.length : '465'}</span>
+            <span>剧本 & 采集工作台</span>
+            <span className="tab-count">8 剧本 · 4 引擎</span>
           </button>
         </nav>
 
@@ -286,25 +332,23 @@ export function App() {
         </div>
       </header>
 
-      {/* Explorer Address Bar / Omnibox Trigger */}
       <div className="address-strip">
         <div className="address-label">位置</div>
         <button type="button" className="address-bar" onClick={() => setOmniOpen(true)}>
           <span className="address-path">{addressDisplay}</span>
           <span className="address-hint">
-            <Search size={12} /> 全局搜索 4,900+ 路径 / 注册表 / EventID / 工具
+            <Search size={12} /> 全局搜索 5,200+ 磁盘路径 / 注册表 / EventID / 解码
             <kbd>Ctrl+K</kbd>
           </span>
         </button>
       </div>
 
-      {/* Main Workspace Area */}
       <main className="main-stage">
         {loadError && <div className="loading-state error-state">加载取证知识库数据失败：{loadError}</div>}
-        {!loadError && (!targets || !registry || !evtx || !databases || !modules) && (
-          <div className="loading-state">正在挂载虚拟 Windows 取证镜像知识库（KapeFiles + EZ Tools 全量索引）...</div>
+        {!loadError && !allReady && (
+          <div className="loading-state">正在挂载虚拟 Windows 取证镜像与注册表知识库...</div>
         )}
-        {targets && registry && evtx && databases && modules && (
+        {allReady && targets && registry && curatedRegistry && evtx && databases && modules && (
           <>
             {view === 'disk' && (
               <DiskWorkspace
@@ -320,9 +364,17 @@ export function App() {
               <RegistryWorkspace
                 key={`reg-${navNonce}`}
                 dataset={registry}
+                curated={curatedRegistry}
+                subMode={regMode}
+                onChangeSubMode={setRegMode}
+                selectedCuratedPath={curatedRegPath}
+                onSelectCuratedPath={setCuratedRegPath}
+                selectedArticleId={articleId}
+                onSelectArticleId={setArticleId}
                 selectedHive={regHive}
                 onSelectHive={setRegHive}
                 initialQuery={regQuery}
+                onNavigate={handleNavigate}
                 pinnedIds={pinnedIds}
                 onTogglePin={togglePin}
               />
@@ -358,17 +410,16 @@ export function App() {
         )}
       </main>
 
-      {/* Bottom Status Bar */}
       <footer className="statusbar">
         <div className="status-left">
-          <span>只读取证知识站 · 不接触本机磁盘</span>
+          <span>只读 Windows 磁盘取证知识站 · 不接触本机磁盘</span>
           <span>·</span>
           <span>
-            数据源：KapeFiles ({targets?.stats.kapeTargetFiles ?? 431} Targets + {targets?.stats.supplementCount ?? 12} 补齐) · RECmd/Plugins ({registry?.keys.length ?? 1482} 键) · EvtxECmd ({evtx?.events.length ?? 474} Maps) · SQLECmd ({databases?.smaps.length ?? 88} Maps)
+            2,406 磁盘规则 · {curatedRegistry?.stats.totalNodes ?? 294} 精校注册表 + {curatedRegistry?.stats.articleCount ?? 21} 篇对照 + {registry?.keys.length ?? 1482} 离线键 · {evtx?.events.length ?? 474} EVTX · {dbTotal} 数据库
           </span>
         </div>
         <div className="status-right">
-          <span>规则基准: 2026.11 · EZ Tools .NET 10</span>
+          <span>DFIR Wiki · 独立开源取证知识库</span>
         </div>
       </footer>
 
@@ -378,6 +429,7 @@ export function App() {
         onNavigate={handleNavigate}
         targets={targets}
         registry={registry}
+        curatedRegistry={curatedRegistry}
         evtx={evtx}
         databases={databases}
         modules={modules}
