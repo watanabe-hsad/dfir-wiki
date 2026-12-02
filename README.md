@@ -9,7 +9,7 @@
 *点开 `C:\`，从 `$MFT` 到 Win11 26H2 `Inventory*.db`，一站式速查 **4,900+** 条经实战核验的磁盘路径、注册表键、EVTX EventID、SQLite/ESE 数据库与一键解析命令。*
 
 <p>
-  <a href="https://watanabe-hsad.github.io/dfir-wiki/">
+  <a href="https://hsad.xyz/dfir-wiki/">
     <img src="https://img.shields.io/badge/Live%20Demo-在线立即体验-0969da?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Demo" />
   </a>
   <img src="https://img.shields.io/badge/Disk%20Rules-2,406-059669?style=for-the-badge" alt="Disk Rules" />
@@ -20,7 +20,7 @@
 </p>
 
 <p>
-  <a href="https://watanabe-hsad.github.io/dfir-wiki/">🌐 在线打开</a> ·
+  <a href="https://hsad.xyz/dfir-wiki/">🌐 在线打开</a> ·
   <a href="#-为什么做-dfir-wiki">⚡ 核心痛点</a> ·
   <a href="#-五大取证工作区全景">🧭 功能全景</a> ·
   <a href="#-kape-2026-授权变局与开源平替">🔓 2026 开源平替</a> ·
